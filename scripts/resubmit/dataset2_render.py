@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 import score_dataset2 as sd
-from dataset2_parity import REFERENCE, REFERENCE_DISPLAY
+from dataset2_parity import ABTT_MINUS_BASELINE, REFERENCE, REFERENCE_DISPLAY
 
 ABTT = "abtt_optimal"
 LABEL_SOURCE = "mT5-base"
@@ -182,7 +182,11 @@ def headline(accuracy, diffs, best, info, metric):
     key = "; ".join(f"{tag}: {METHOD_LABELS[method]}" for tag, method in
                     sorted(used_tags.items(), key=lambda item: list(METHOD_TAGS).index(item[1])))
     what = "acc@1 (\\%)" if metric == "acc@1" else "MRR"
-    agreed = info.get("status_counts", {}).get("agreed", ref_n)
+    agreed = info.get("status_counts", {}).get("agreed")
+    if agreed is None:
+        agreed = ref_n
+    else:
+        agreed -= info.get("agreed_outside_benchmark_excluded", 0)
     caption = [
         f"Held-out dataset 2: {what} for "
         + (f"the {agreed:,} " if agreed is not None else "")
@@ -207,11 +211,11 @@ def headline(accuracy, diffs, best, info, metric):
 
 
 def differences(diffs, best, info):
-    """Dataset 1's paired-table layout: train-best minus Base, n-grams minus ABTT and
-    n-grams minus train-best (only where train-best is not ABTT)."""
+    """Paired gains over Base and n-gram comparisons in dataset 1's sign convention."""
     sub = diffs[(diffs["label_set"] == "agreed") & (diffs["seen_group"] == "all")]
     chosen = train_best(best)
     names = ordered(chosen)
+    abtt_names = ordered(names + sub.loc[sub["contrast"] == ABTT_MINUS_BASELINE, "model"].tolist())
 
     def cell(contrast, display, method, metric, flip):
         row = None if method is None else one(sub, contrast=contrast, model=display,
@@ -228,6 +232,8 @@ def differences(diffs, best, info):
     blocks = [
         ("Train-best $-$ Base", "best_minus_baseline", False,
          [(n, chosen[n]) for n in names]),
+        ("ABTT $-$ Base", ABTT_MINUS_BASELINE, False,
+         [(n, ABTT) for n in abtt_names]),
         (NGRAMS + " $-$ ABTT", "model_minus_reference", True,
          [(n, ABTT) for n in names]),
         (NGRAMS + " $-$ train-best", "model_minus_reference", True,
@@ -259,10 +265,10 @@ def differences(diffs, best, info):
         r"highest training DirAcc@1; Base is mean-pooled in every row. Positive n-gram rows "
         r"favor the reference, as in Table~\ref{tab:headline_ci_diffs}. $\dagger$: label "
         r"source. "
+        r"Where ABTT is train-best, ABTT minus Base reuses the train-best minus Base interval. "
         r"Each contrast resamples the reviewed witnesses that both of its terms can rank, "
         r"with the same draws for both terms; 95\% percentile intervals, "
-        + f"{info['n_boot']:,}" + r" replicates. Paired ABTT $-$ Base intervals exist only "
-        r"where ABTT is the train-best method.}",
+        + f"{info['n_boot']:,}" + r" replicates.}",
         r"\label{tab:dataset2_headline_ci_diffs}", r"\end{table*}",
     ]
     return "\n".join(lines) + "\n"
