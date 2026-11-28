@@ -186,7 +186,7 @@ def headline(accuracy, diffs, best, info, metric):
     if agreed is None:
         agreed = ref_n
     else:
-        agreed -= info.get("agreed_typed_outside_benchmark_excluded", 0)
+        agreed -= info.get("agreed_outside_benchmark_excluded", 0)
     caption = [
         f"Held-out dataset 2: {what} for "
         + (f"the {agreed:,} " if agreed is not None else "")
@@ -265,6 +265,7 @@ def differences(diffs, best, info):
         r"highest training DirAcc@1; Base is mean-pooled in every row. Positive n-gram rows "
         r"favor the reference, as in Table~\ref{tab:headline_ci_diffs}. $\dagger$: label "
         r"source. "
+        r"Where ABTT is train-best, ABTT minus Base reuses the train-best minus Base interval. "
         r"Each contrast resamples the reviewed witnesses that both of its terms can rank, "
         r"with the same draws for both terms; 95\% percentile intervals, "
         + f"{info['n_boot']:,}" + r" replicates.}",

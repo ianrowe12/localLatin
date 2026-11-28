@@ -239,19 +239,28 @@ def cmd_compare(args):
             "contrast": "model_minus_reference", "model": s.display, "method": s.method,
             "reference_method": REFERENCE, "layer": s.layer, "D": s.D,
         }, status, s.reason if status != MISSING else "selected cache ranking absent"))
+    best_abtt_rows = {}
     for contrast, selected, stream in (
         ("best_minus_baseline", best, PAIRED_STREAM),
         (ABTT_MINUS_BASELINE, selection[selection["method"] == "abtt_optimal"],
          ABTT_MINUS_BASELINE_STREAM),
     ):
         for s in selected.itertuples():
+            # When ABTT is train-best, both labels describe the same contrast.
+            # Reuse its rows exactly; only other models use the new stream.
+            if contrast == ABTT_MINUS_BASELINE and s.model in best_abtt_rows:
+                contrasts.extend({**row, "contrast": contrast} for row in best_abtt_rows[s.model])
+                continue
             a, b = cells.get((s.model, s.method)), cells.get((s.model, "baseline"))
             status = s.status if s.status != sd.SCORED else (sd.SCORED if a and b else MISSING)
-            contrasts.extend(paired_rows(args, q, a, b, {
+            paired = list(paired_rows(args, q, a, b, {
                 "contrast": contrast, "model": s.display, "method": s.method,
                 "reference_method": "baseline", "layer": s.layer, "D": s.D,
             }, status, s.reason if status != MISSING else "selected cache ranking absent",
                 stream=stream))
+            contrasts.extend(paired)
+            if contrast == "best_minus_baseline" and s.method == "abtt_optimal":
+                best_abtt_rows[s.model] = paired
     pd.DataFrame(rows, columns=[
         "label_set", "seen_group", "n", "n_excluded", "model", "method", "layer", "D",
         "metric", "value", "ci_lo", "ci_hi", "status", "reason", "bootstrap_stream",
@@ -267,8 +276,6 @@ def cmd_compare(args):
                   "reviewer_rank": ref_ranks["reviewers"]}).to_csv(
         results / "reference_per_query_ranks.csv", index=False,
     )
-    sources = q.loc[q["status"].eq("agreed"), "key_source"]
-    sources = sources.where(sources.isin(sd.KEY_SOURCES), "unknown").value_counts()
     info = {
         "seed": args.seed, "n_boot": args.n_boot, "interval": "percentile95",
         "bootstrap_unit": "reviewed query",
@@ -277,12 +284,11 @@ def cmd_compare(args):
         "paired_bootstrap": "shared named draws on each contrast's non-excluded intersection",
         "status_counts": q["status"].value_counts().to_dict(),
         "reviewer_status_counts": q["reviewer_status"].value_counts().to_dict(),
-        "abtt_minus_baseline_bootstrap": "independent named paired stream",
-        "agreed_key_source_counts": {source: int(sources.get(source, 0)) for source in sd.KEY_SOURCES},
-        "agreed_typed_outside_benchmark_excluded": int(q["typed_outside_benchmark"].sum()),
-        "reviewers_agreed_typed_outside_benchmark_excluded": int(
-            q["reviewer_typed_outside_benchmark"].sum(),
+        "abtt_minus_baseline_bootstrap": (
+            "reuses train-best intervals where ABTT is train-best; independent named paired stream otherwise"
         ),
+        "agreed_key_source_counts": sd.key_source_counts(q.loc[q["status"].eq("agreed"), "key_source"]),
+        **sd.agreement_exclusion_counts(q),
     }
     (results / "comparison_info.json").write_text(json.dumps(info, indent=2) + "\n")
     print(f"Wrote reference and paired comparisons -> {results}")

@@ -243,7 +243,7 @@ def snapshot_scoring(tmp_path, monkeypatch):
     keys = pd.DataFrame({
         "xml_id": [f"q{i}" for i in range(10)],
         "status": ["agreed"] * 4 + ["conflict"] * 2 + ["no_key"] * 2 + ["needs_check", "agreed"],
-        "ccl_key": ["K.1", "K.2", "K.3", "K.1", None, None, None, None, None, "UNKNOWN"],
+        "ccl_key": ["K.1", "K.2", "K.3", "K.1", None, None, None, None, None, "K.2"],
         "conflicting_keys": [None] * 4 + [
             "K.1 | K.3", "K.2 | (none_of_top_k)", None, None, "K.1 | (unresolved)", None,
         ],
@@ -308,7 +308,7 @@ def test_snapshot_without_decisions_preserves_existing_scoring_outputs(snapshot_
         "queries_with_snapshot_row": 10,
         "status": {"agreed": 5, "conflict": 2, "no_key": 2, "needs_check": 1},
         "seen_group": {"m1": 6, "m2": 4},
-        "keyed_queries_with_unmapped_key": 1, "keyed_queries_with_no_mapped_dir": 2,
+        "keyed_queries_with_unmapped_key": 0, "keyed_queries_with_no_mapped_dir": 1,
         "agreed_settled_by_final_answer": 0, "agreed_confirmed_by_final_answer": 0,
     }
     per_query = pd.read_csv(results / "per_query_ranks.csv")
@@ -317,7 +317,7 @@ def test_snapshot_without_decisions_preserves_existing_scoring_outputs(snapshot_
         "rank:mT5-base|baseline", "rank:mT5-base|sif_only",
     ]
     assert per_query["status"].tolist() == keys["status"].tolist()
-    assert per_query["unmapped_keys"].tolist() == [0] * 9 + [1]
+    assert per_query["unmapped_keys"].tolist() == [0] * 10
     acc = pd.read_csv(results / "accuracy_long.csv")
     old_sets = {
         "agreed": keys["status"] == "agreed",
@@ -329,7 +329,7 @@ def test_snapshot_without_decisions_preserves_existing_scoring_outputs(snapshot_
     rng = np.random.default_rng(args.seed)
     boot_idx = {}
     seen = per_query["seen_group"]
-    labels = [[0], [1], [2], [0], [0, 2], [1], [], [], [], []]
+    labels = [[0], [1], [2], [0], [0, 2], [1], [], [], [], [1]]
     for method, matrix in scores.items():
         ranks = sd.ranks_of(sd.rank_order(matrix), labels, np.arange(len(keys)))
         if method == "sif_only":
@@ -444,8 +444,8 @@ def test_final_answers_drive_labels_counts_and_reviewer_agreement_set(snapshot_s
         "agreed": 6, "agreed_plus_conflict": 7, "conflict": 1, "reviewers_agreed": 5,
     }
     reviewers = all_baseline[all_baseline["label_set"] == "reviewers_agreed"].set_index("metric")
-    assert reviewers.loc["acc@5", "value"] == pytest.approx(0.8)
-    assert reviewers.loc["mrr", "value"] == pytest.approx((1 + 1 / 2 + 1 / 3 + 1 / 3) / 5)
+    assert reviewers.loc["acc@5", "value"] == 1
+    assert reviewers.loc["mrr", "value"] == pytest.approx((1 + 1 / 2 + 1 / 3 + 1 / 3 + 1 / 2) / 5)
     headline = pd.read_csv(results / "headline.csv")
     assert "reviewers_agreed" in set(headline["label_set"])
     assert pd.read_csv(results / "nokey_top1_vs_served.csv")["n"].tolist() == [3, 3]
@@ -471,7 +471,7 @@ def test_reviewers_agreed_uses_its_own_status_and_key(snapshot_scoring, final_ke
                     & (acc["method"] == "baseline") & (acc["seen_group"] == "all")]
     assert reviewers["n"].tolist() == [5] * 4
     assert reviewers.set_index("metric").loc["mrr", "value"] == pytest.approx(
-        (1 + 1 / 2 + 1 / 3 + 1 / 3) / 5,
+        (1 + 1 / 2 + 1 / 3 + 1 / 3 + 1 / 2) / 5,
     )
 
 
@@ -647,8 +647,9 @@ def test_compare_refuses_different_legacy_bootstrap_configuration(parity_scoring
         dp.cmd_compare(args)
 
 
-def test_abtt_contrast_uses_its_own_draws_without_changing_legacy_contrast_bytes(
-    parity_scoring, snapshot_scoring, monkeypatch,
+@pytest.mark.parametrize("abtt_is_train_best", [False, True])
+def test_abtt_contrast_preserves_legacy_bytes_and_uses_its_own_draws_only_when_needed(
+    parity_scoring, snapshot_scoring, monkeypatch, abtt_is_train_best,
 ):
     import dataset2_render as dr
 
@@ -658,7 +659,8 @@ def test_abtt_contrast_uses_its_own_draws_without_changing_legacy_contrast_bytes
     results = args.out_dir / "results"
     selection = pd.read_csv(results / "selected_layers.csv")
     abtt = selection.iloc[[0]].assign(
-        method="abtt_optimal", layer=4, D=2, reason="", **{sd.TRAIN_METRIC: .85},
+        method="abtt_optimal", layer=4, D=2, reason="",
+        **{sd.TRAIN_METRIC: .95 if abtt_is_train_best else .85},
     )
     selection = pd.concat([selection, abtt], ignore_index=True)
     monkeypatch.setattr(sd, "select_layers", lambda *a: selection.copy())
@@ -678,15 +680,27 @@ def test_abtt_contrast_uses_its_own_draws_without_changing_legacy_contrast_bytes
             return ()
         return paired_rows(args, q, a, b, metadata, *status, stream=2)
 
+    def legacy_contrast_bytes():
+        return b"".join(line for line in output.read_bytes().splitlines(keepends=True)
+                        if not line.startswith(b"abtt_minus_baseline,"))
+
     with monkeypatch.context() as legacy:
         legacy.setattr(dp, "paired_rows", legacy_paired_rows)
         legacy.setattr(dp, "draws", historical_draws)
         dp.cmd_compare(args)
-        original = output.read_bytes()
+        original = legacy_contrast_bytes()
+
+    draws = dp.draws
+    domains = set()
+
+    def tracked_draws(args, name, group, n, domain):
+        domains.add(domain)
+        return draws(args, name, group, n, domain)
+
+    monkeypatch.setattr(dp, "draws", tracked_draws)
     dp.cmd_compare(args)
-    legacy_lines = [line for line in output.read_bytes().splitlines(keepends=True)
-                    if not line.startswith(b"abtt_minus_baseline,")]
-    assert b"".join(legacy_lines) == original
+    assert (3 in domains) == (not abtt_is_train_best)
+    assert legacy_contrast_bytes() == original
 
     diffs = pd.read_csv(output)
     got = diffs[(diffs["contrast"] == "abtt_minus_baseline") & (diffs["label_set"] == "agreed")
@@ -694,13 +708,12 @@ def test_abtt_contrast_uses_its_own_draws_without_changing_legacy_contrast_bytes
     assert got["layer"].tolist() == [4] * 4 and got["D"].tolist() == [2] * 4
     assert got["n"].tolist() == [4] * 4 and got["n_excluded"].tolist() == [1] * 4
     assert set(got["reference_method"]) == {"baseline"}
-    idx = historical_draws(args, "agreed", "all", 4, 3)
-    assert not np.array_equal(idx, historical_draws(args, "agreed", "all", 4, 2))
+    idx = historical_draws(args, "agreed", "all", 4, 2 if abtt_is_train_best else 3)
     for metric, delta in (
         ("acc@1", np.array([-1., 1., 1., 0.])),
         ("acc@5", np.zeros(4)),
         ("acc@10", np.zeros(4)),
-        ("mrr", np.array([.5 - 1, 1 - 1 / 3, 1 - 1 / 3, 0.])),
+        ("mrr", np.array([.5 - 1, 1 - 1 / 3, 1 - 1 / 3, 1 / 3 - 1 / 2])),
     ):
         assert got.loc[metric, "estimate"] == pytest.approx(delta.mean())
         np.testing.assert_allclose(
@@ -708,22 +721,36 @@ def test_abtt_contrast_uses_its_own_draws_without_changing_legacy_contrast_bytes
             np.percentile(delta[idx].mean(axis=1), [2.5, 97.5]),
         )
     best = pd.read_csv(results / "best_methods_train.csv")
-    assert best["method"].tolist() == ["sif_only"]
+    assert best["method"].tolist() == ["abtt_optimal" if abtt_is_train_best else "sif_only"]
     info = json.loads((results / "comparison_info.json").read_text())
     latex = dr.differences(diffs, best, info)
     row = next(line for line in latex.splitlines() if line.startswith("ABTT $-$ Base"))
-    assert row.startswith(r"ABTT $-$ Base & mT5-base$^{\dagger}$ & ABTT & $+$25.0 [$-$77.5, 100.0]")
+    if abtt_is_train_best:
+        abtt_lines = [line.partition(b",")[2] for line in output.read_bytes().splitlines()
+                      if line.startswith(b"abtt_minus_baseline,")]
+        best_lines = [line.partition(b",")[2] for line in output.read_bytes().splitlines()
+                      if line.startswith(b"best_minus_baseline,")]
+        assert abtt_lines == best_lines
+        train_best_row = next(line for line in latex.splitlines()
+                              if line.startswith("Train-best $-$ Base"))
+        assert row.split(" & ")[1:] == train_best_row.split(" & ")[1:]
+    else:
+        assert row.startswith(r"ABTT $-$ Base & mT5-base$^{\dagger}$ & ABTT & $+$25.0")
 
 
-def test_compare_counts_key_sources_and_excludes_only_unmapped_typed_agreements(parity_scoring):
+def test_score_and_compare_count_unmapped_agreement_exclusions_by_source(parity_scoring):
     args = parity_scoring
     final_path = args.snapshot / "ccl_key_assignments.csv"
     reviewer_path = args.snapshot / "ccl_key_assignments_reviewers_only.csv"
     final = pd.read_csv(final_path)
     final["key_source"] = ["model_suggestion", "final_answer", "reviewer_typed", "both",
-                           "both", "model_suggestion", "model_suggestion", None, None, "reviewer_typed"]
+                           "both", "model_suggestion", "model_suggestion", "unrecognized", None,
+                           "reviewer_typed"]
+    final.loc[1, "ccl_key"] = "OUTSIDE.FINAL"
     final.loc[2, "ccl_key"] = " k.3 "
     final.loc[6, ["status", "ccl_key"]] = ["agreed", "OUTSIDE.PICKED"]
+    final.loc[7, ["status", "ccl_key"]] = ["agreed", "OUTSIDE.UNKNOWN"]
+    final.loc[9, "ccl_key"] = "OUTSIDE.TYPED"
     final.to_csv(final_path, index=False)
     reviewers = pd.read_csv(reviewer_path)
     reviewers.loc[[1, 3], "ccl_key"] = "OUTSIDE.TYPED"
@@ -735,14 +762,29 @@ def test_compare_counts_key_sources_and_excludes_only_unmapped_typed_agreements(
     results = args.out_dir / "results"
     info = json.loads((results / "comparison_info.json").read_text())
     assert info["agreed_key_source_counts"] == {
-        "model_suggestion": 2, "reviewer_typed": 2, "both": 1, "final_answer": 1, "unknown": 0,
+        "model_suggestion": 2, "reviewer_typed": 2, "both": 1, "final_answer": 1, "unknown": 1,
     }
-    assert info["status_counts"]["agreed"] == 6
-    assert info["agreed_typed_outside_benchmark_excluded"] == 1
-    assert info["reviewers_agreed_typed_outside_benchmark_excluded"] == 2
-    assert "OUTSIDE" not in (results / "comparison_info.json").read_text()
+    assert info["status_counts"]["agreed"] == 7
+    expected_exclusions = {
+        "agreed_outside_benchmark_excluded": 4,
+        "agreed_outside_benchmark_excluded_by_source": {
+            "model_suggestion": 1, "reviewer_typed": 1, "both": 0, "final_answer": 1, "unknown": 1,
+        },
+        "reviewers_agreed_outside_benchmark_excluded": 2,
+        "reviewers_agreed_outside_benchmark_excluded_by_source": {
+            "model_suggestion": 0, "reviewer_typed": 1, "both": 1, "final_answer": 0, "unknown": 0,
+        },
+    }
+    for path in ("counts.json", "comparison_info.json"):
+        text = (results / path).read_text()
+        report = json.loads(text)
+        assert {k: report[k] for k in expected_exclusions} == expected_exclusions
+        assert "OUTSIDE" not in text and "unrecognized" not in text
+    summary = (results / "summary.md").read_text()
+    assert "4 final, 2 reviewer-only" in summary
+    assert '"agreed_outside_benchmark_excluded_by_source"' in summary
 
-    counts = {"agreed": 5, "agreed_plus_conflict": 7, "conflict": 2, "reviewers_agreed": 3}
+    counts = {"agreed": 3, "agreed_plus_conflict": 5, "conflict": 2, "reviewers_agreed": 3}
     for path in ("accuracy_long.csv", "reference_accuracy_long.csv"):
         frame = pd.read_csv(results / path)
         frame = frame[(frame["seen_group"] == "all") & (frame["metric"] == "acc@5")]
@@ -750,7 +792,7 @@ def test_compare_counts_key_sources_and_excludes_only_unmapped_typed_agreements(
             frame = frame[frame["method"] == "baseline"]
         rows = frame.set_index("label_set")
         assert rows["n"].to_dict() == counts
-        assert rows.loc["agreed", "value"] == pytest.approx(4 / 5)  # The unmapped pick is a miss.
+        assert rows.loc["agreed", "value"] == 1
     diffs = pd.read_csv(results / "paired_differences.csv")
     base_vs_ref = diffs[(diffs["contrast"] == "model_minus_reference")
                        & (diffs["method"] == "baseline") & (diffs["seen_group"] == "all")]
@@ -771,12 +813,12 @@ def test_entirely_outside_benchmark_has_no_accuracy_cohort(parity_scoring):
     for path in ("accuracy_long.csv", "reference_accuracy_long.csv", "paired_differences.csv"):
         assert pd.read_csv(results / path).empty
     info = json.loads((results / "comparison_info.json").read_text())
-    assert info["agreed_typed_outside_benchmark_excluded"] == len(final)
+    assert info["agreed_outside_benchmark_excluded"] == len(final)
 
 
 def test_paired_ci_uses_common_queries_same_resamples_and_keeps_misses(monkeypatch):
     q = pd.DataFrame({"status": ["agreed"] * 5, "reviewer_status": ["agreed"] * 5,
-                      "typed_outside_benchmark": False, "reviewer_typed_outside_benchmark": False,
+                      "outside_benchmark": False, "reviewer_outside_benchmark": False,
                       "seen_group": ["model"] * 5})
     # Query 2 is excluded on the a side, query 4 on the b side (the reference's OOV case).
     a = {"final": np.array([1., 2., np.nan, np.inf, 1.])}
@@ -838,8 +880,8 @@ def test_layer_sweep_covers_cache_layers_uses_each_train_d_and_marks_whitening(t
         "query_row": np.arange(6), "status": ["agreed"] * 6,
         "label_cols": [[]] + [[i] for i in range(1, 6)],
         "reviewer_label_cols": [[i % 6] for i in range(6)],
-        "reviewer_status": "agreed", "reviewer_typed_outside_benchmark": False,
-        "typed_outside_benchmark": [True] + [False] * 5,
+        "reviewer_status": "agreed", "reviewer_outside_benchmark": False,
+        "outside_benchmark": [True] + [False] * 5,
     })
     training = pd.DataFrame([
         {"model": MODEL, "repr": "hidden", "pooling": "mean", "layer": layer,
@@ -985,6 +1027,15 @@ def _headline_frames(estimate, lo, hi):
                            "status": sd.SCORED}])
     best = pd.DataFrame([{"display": "LaTa", "method": "abtt_optimal"}])
     return accuracy, diffs, best, {"n_boot": 2000}
+
+
+def test_headline_caption_subtracts_outside_benchmark_exclusions_not_unusable_vectors():
+    import dataset2_render as dr
+
+    accuracy, diffs, best, info = _headline_frames(0, 0, 0)
+    info.update(status_counts={"agreed": 13}, agreed_outside_benchmark_excluded=2)
+    table = dr.headline(accuracy, diffs, best, info, "acc@1")
+    assert "the 11 witnesses with one agreed key" in table
 
 
 @pytest.mark.parametrize("estimate, lo, hi, marker", [

@@ -10,8 +10,8 @@ where they named different keys is ``conflict``; ``no_key`` means "none of the
 top 10 served" with no key typed, which says the match was not in the served
 list and nothing about whether one exists. A final key resolves to ``agreed``;
 an explicit final none resolves to ``no_key``.
-An agreed key with typed provenance outside the 840 benchmark directories is
-not a retrieval target and is excluded from the agreed label sets.
+An agreed key outside the 840 benchmark directories is not a retrieval target
+and is excluded from the agreed label sets, regardless of provenance.
 
 Subcommands
 -----------
@@ -159,7 +159,6 @@ NONE_MARKER = "(none_of_top_k)"
 UNRESOLVED_MARKER = "(unresolved)"
 LIST_SEPARATOR = " | "
 KEY_SOURCES = ("model_suggestion", "reviewer_typed", "both", "final_answer", "unknown")
-TYPED_KEY_SOURCES = ("reviewer_typed", "both")
 DECISION_OUTCOMES = ("matched_rank", "none_of_top_k")
 SCORED = "scored"
 NOT_APPLICABLE = "not_applicable_rank_deficient"
@@ -487,23 +486,37 @@ def scoring_labels(snapshot: Path, query_names: Sequence[str], dir_names: Sequen
     ).assign(conflicting_keys="")
     q["reviewer_label_cols"], _ = label_dirs(reviewers, index)
     for prefix in ("", "reviewer_"):
-        q[f"{prefix}typed_outside_benchmark"] = (
+        q[f"{prefix}outside_benchmark"] = (
             q[f"{prefix}status"].eq("agreed")
-            & q[f"{prefix}key_source"].isin(TYPED_KEY_SOURCES)
             & q[f"{prefix}label_cols"].str.len().eq(0)
         )
     return q
 
 
 def scoring_label_sets(q: pd.DataFrame) -> Dict[str, pd.Series]:
-    agreed = q["status"].eq("agreed") & ~q["typed_outside_benchmark"]
+    agreed = q["status"].eq("agreed") & ~q["outside_benchmark"]
     conflict = q["status"].eq("conflict")
     return {
         "agreed": agreed,
         "agreed_plus_conflict": agreed | conflict,
         "conflict": conflict,
-        "reviewers_agreed": q["reviewer_status"].eq("agreed") & ~q["reviewer_typed_outside_benchmark"],
+        "reviewers_agreed": q["reviewer_status"].eq("agreed") & ~q["reviewer_outside_benchmark"],
     }
+
+
+def key_source_counts(sources: pd.Series) -> Dict[str, int]:
+    totals = sources.where(sources.isin(KEY_SOURCES), "unknown").value_counts()
+    return {source: int(totals.get(source, 0)) for source in KEY_SOURCES}
+
+
+def agreement_exclusion_counts(q: pd.DataFrame) -> Dict[str, int | Dict[str, int]]:
+    counts: Dict[str, int | Dict[str, int]] = {}
+    for label_set, prefix in (("agreed", ""), ("reviewers_agreed", "reviewer_")):
+        mask = q[f"{prefix}outside_benchmark"]
+        key = f"{label_set}_outside_benchmark_excluded"
+        counts[key] = int(mask.sum())
+        counts[f"{key}_by_source"] = key_source_counts(q.loc[mask, f"{prefix}key_source"])
+    return counts
 
 
 def load_served(served_dir: Path, model_slug: str, query_names: Sequence[str]) -> Optional[List[List[str]]]:
@@ -811,6 +824,8 @@ def cmd_score(args) -> None:
         "keyed_queries_with_no_mapped_dir": int(((q["label_cols"].str.len() == 0)
                                                  & (q["status"] != "no_key")).sum()),
     }
+    if q["outside_benchmark"].any() or q["reviewer_outside_benchmark"].any():
+        counts.update(agreement_exclusion_counts(q))
     (out / "results" / "counts.json").write_text(json.dumps(counts, indent=2) + "\n")
     write_summary(out / "results" / "summary.md", acc, nokey, sel, sanity, counts)
     print(ctx["lab_resolver"].summary())
@@ -860,8 +875,15 @@ def write_summary(path: Path, acc, nokey, sel, sanity, counts) -> None:
              "Agreed queries settled by a final answer: "
              f"{counts['agreed_settled_by_final_answer']}.",
              "Agreed queries confirmed by a final answer: "
-             f"{counts['agreed_confirmed_by_final_answer']}.", "",
-             f"Sanity: `{json.dumps(sanity)}`", "",
+             f"{counts['agreed_confirmed_by_final_answer']}.", ""]
+    if "agreed_outside_benchmark_excluded" in counts:
+        lines += [
+            "Agreed queries excluded because their key is not a benchmark directory: "
+            f"{counts['agreed_outside_benchmark_excluded']} final, "
+            f"{counts['reviewers_agreed_outside_benchmark_excluded']} reviewer-only. "
+            "The counts above break down exclusions by key source.", "",
+        ]
+    lines += [f"Sanity: `{json.dumps(sanity)}`", "",
              "Whitening is the paper's (`PCA(whiten=True)` fit on the train rows, float32).",
              f"A cell marked `{NOT_APPLICABLE}` has no number: with n_train <= d the train",
              "covariance has a zero-variance direction, and whitening by it collapses every",
