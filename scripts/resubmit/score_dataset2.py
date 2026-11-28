@@ -10,6 +10,8 @@ where they named different keys is ``conflict``; ``no_key`` means "none of the
 top 10 served" with no key typed, which says the match was not in the served
 list and nothing about whether one exists. A final key resolves to ``agreed``;
 an explicit final none resolves to ``no_key``.
+An agreed key with typed provenance outside the 840 benchmark directories is
+not a retrieval target and is excluded from the agreed label sets.
 
 Subcommands
 -----------
@@ -156,6 +158,8 @@ SERVED_K = 10
 NONE_MARKER = "(none_of_top_k)"
 UNRESOLVED_MARKER = "(unresolved)"
 LIST_SEPARATOR = " | "
+KEY_SOURCES = ("model_suggestion", "reviewer_typed", "both", "final_answer", "unknown")
+TYPED_KEY_SOURCES = ("reviewer_typed", "both")
 DECISION_OUTCOMES = ("matched_rank", "none_of_top_k")
 SCORED = "scored"
 NOT_APPLICABLE = "not_applicable_rank_deficient"
@@ -424,6 +428,7 @@ def load_snapshot(snapshot: Path, query_names: Sequence[str]) -> pd.DataFrame:
     seen = dec.groupby("xml_id")["model_slug"].agg(lambda s: sorted(set(s)))
     q = keys[["xml_id", "ccl_key", "status", "conflicting_keys"]].copy()
     q["decided"] = keys["decided"] if "decided" in keys else 0
+    q["key_source"] = keys["key_source"] if "key_source" in keys else "unknown"
     reviewers_path = snapshot / "ccl_key_assignments_reviewers_only.csv"
     if reviewers_path.is_file():
         reviewers = pd.read_csv(reviewers_path)
@@ -440,6 +445,9 @@ def load_snapshot(snapshot: Path, query_names: Sequence[str]) -> pd.DataFrame:
     reviewers = reviewers.set_index("xml_id")
     q["reviewer_status"] = q["xml_id"].map(reviewers["status"])
     q["reviewer_ccl_key"] = q["xml_id"].map(reviewers["ccl_key"])
+    q["reviewer_key_source"] = (
+        q["xml_id"].map(reviewers["key_source"]) if "key_source" in reviewers else "unknown"
+    )
     q["seen_models"] = q["xml_id"].map(seen)
     q["seen_group"] = [
         (m[0] if len(m) == 1 else "mixed") if isinstance(m, list) else "none"
@@ -468,6 +476,34 @@ def label_dirs(q: pd.DataFrame, key_index: Dict[str, int]) -> Tuple[List[List[in
         cols.append(sorted(set(mapped)))
         unmapped.append(len(names) - len([k for k in names if match_form(k) in key_index]))
     return cols, unmapped
+
+
+def scoring_labels(snapshot: Path, query_names: Sequence[str], dir_names: Sequence[str]) -> pd.DataFrame:
+    q = load_snapshot(snapshot, query_names)
+    index = key_to_dir_index(dir_names)
+    q["label_cols"], q["unmapped_keys"] = label_dirs(q, index)
+    reviewers = q[["reviewer_status", "reviewer_ccl_key"]].rename(
+        columns={"reviewer_status": "status", "reviewer_ccl_key": "ccl_key"},
+    ).assign(conflicting_keys="")
+    q["reviewer_label_cols"], _ = label_dirs(reviewers, index)
+    for prefix in ("", "reviewer_"):
+        q[f"{prefix}typed_outside_benchmark"] = (
+            q[f"{prefix}status"].eq("agreed")
+            & q[f"{prefix}key_source"].isin(TYPED_KEY_SOURCES)
+            & q[f"{prefix}label_cols"].str.len().eq(0)
+        )
+    return q
+
+
+def scoring_label_sets(q: pd.DataFrame) -> Dict[str, pd.Series]:
+    agreed = q["status"].eq("agreed") & ~q["typed_outside_benchmark"]
+    conflict = q["status"].eq("conflict")
+    return {
+        "agreed": agreed,
+        "agreed_plus_conflict": agreed | conflict,
+        "conflict": conflict,
+        "reviewers_agreed": q["reviewer_status"].eq("agreed") & ~q["reviewer_typed_outside_benchmark"],
+    }
 
 
 def load_served(served_dir: Path, model_slug: str, query_names: Sequence[str]) -> Optional[List[List[str]]]:
@@ -642,23 +678,12 @@ def cmd_score(args) -> None:
     sel.to_csv(out / "results" / "selected_layers.csv", index=False)
     print(sel.to_string(index=False))
 
-    q = load_snapshot(Path(args.snapshot), query_names)
-    key_index = key_to_dir_index(dir_names)
-    q["label_cols"], q["unmapped_keys"] = label_dirs(q, key_index)
-    reviewer_labels = q[["reviewer_status", "reviewer_ccl_key"]].rename(
-        columns={"reviewer_status": "status", "reviewer_ccl_key": "ccl_key"},
-    ).assign(conflicting_keys="")
-    q["reviewer_label_cols"], _ = label_dirs(reviewer_labels, key_index)
+    q = scoring_labels(Path(args.snapshot), query_names, dir_names)
     served_mt5 = load_served(args.served_dir, slug(MT5), query_names)
     served_by_slug = {g: load_served(args.served_dir, g, query_names)
                       for g in q["seen_group"].unique() if g not in ("mixed", "none")}
 
-    label_sets = {
-        "agreed": q["status"] == "agreed",
-        "agreed_plus_conflict": q["status"].isin(["agreed", "conflict"]),
-        "conflict": q["status"] == "conflict",
-        "reviewers_agreed": q["reviewer_status"] == "agreed",
-    }
+    label_sets = scoring_label_sets(q)
     rng = np.random.default_rng(args.seed)
     # Keep the new set from changing existing sets' bootstrap draws across models.
     reviewers_rng = np.random.default_rng(np.random.SeedSequence(args.seed, spawn_key=(1,)))
@@ -759,7 +784,10 @@ def cmd_score(args) -> None:
         })
 
     sel.to_csv(out / "results" / "selected_layers.csv", index=False)
-    acc = pd.DataFrame(acc_rows)
+    acc = pd.DataFrame(acc_rows, columns=[
+        "label_set", "seen_group", "n", "n_excluded", "model", "method", "layer", "D",
+        "metric", "value", "ci_lo", "ci_hi", "status", "reason",
+    ])
     for c in ("layer", "D", "n_excluded"):
         acc[c] = acc[c].astype("Int64")
     acc.to_csv(out / "results" / "accuracy_long.csv", index=False)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -282,8 +283,9 @@ def snapshot_scoring(tmp_path, monkeypatch):
         for method in model_scores
     ]))
     monkeypatch.setattr(sd, "score_one", lambda model, method, *a: {
-        "status": sd.SCORED, "reason": "", "D": None, "scores": model_scores[method],
-        "excluded_queries": np.array([method == "sif_only"] + [False] * (len(names) - 1)),
+        "status": sd.SCORED, "reason": "", "D": 2 if method == "abtt_optimal" else None,
+        "scores": model_scores[method],
+        "excluded_queries": (np.arange(len(names)) == {"sif_only": 0, "abtt_optimal": 3}.get(method, -1)),
         "excluded_refs": np.zeros(len(split), bool),
     })
     return args, keys, model_scores
@@ -645,8 +647,136 @@ def test_compare_refuses_different_legacy_bootstrap_configuration(parity_scoring
         dp.cmd_compare(args)
 
 
+def test_abtt_contrast_uses_its_own_draws_without_changing_legacy_contrast_bytes(
+    parity_scoring, snapshot_scoring, monkeypatch,
+):
+    import dataset2_render as dr
+
+    args = parity_scoring
+    _, _, scores = snapshot_scoring
+    scores["abtt_optimal"] = np.roll(scores["baseline"], -1, axis=1)
+    results = args.out_dir / "results"
+    selection = pd.read_csv(results / "selected_layers.csv")
+    abtt = selection.iloc[[0]].assign(
+        method="abtt_optimal", layer=4, D=2, reason="", **{sd.TRAIN_METRIC: .85},
+    )
+    selection = pd.concat([selection, abtt], ignore_index=True)
+    monkeypatch.setattr(sd, "select_layers", lambda *a: selection.copy())
+    sd.cmd_score(args)
+    output = results / "paired_differences.csv"
+
+    def historical_draws(args, name, group, n, domain):
+        digest = hashlib.sha256(f"{name}\0{group}".encode()).digest()
+        spawn_key = (298, domain, *np.frombuffer(digest, dtype="<u4").tolist())
+        rng = np.random.default_rng(np.random.SeedSequence(args.seed, spawn_key=spawn_key))
+        return rng.integers(0, n, size=(args.n_boot, n))
+
+    paired_rows = dp.paired_rows
+
+    def legacy_paired_rows(args, q, a, b, metadata, *status, **kwargs):
+        if metadata["contrast"] == "abtt_minus_baseline":
+            return ()
+        return paired_rows(args, q, a, b, metadata, *status, stream=2)
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(dp, "paired_rows", legacy_paired_rows)
+        legacy.setattr(dp, "draws", historical_draws)
+        dp.cmd_compare(args)
+        original = output.read_bytes()
+    dp.cmd_compare(args)
+    legacy_lines = [line for line in output.read_bytes().splitlines(keepends=True)
+                    if not line.startswith(b"abtt_minus_baseline,")]
+    assert b"".join(legacy_lines) == original
+
+    diffs = pd.read_csv(output)
+    got = diffs[(diffs["contrast"] == "abtt_minus_baseline") & (diffs["label_set"] == "agreed")
+                & (diffs["seen_group"] == "all")].set_index("metric")
+    assert got["layer"].tolist() == [4] * 4 and got["D"].tolist() == [2] * 4
+    assert got["n"].tolist() == [4] * 4 and got["n_excluded"].tolist() == [1] * 4
+    assert set(got["reference_method"]) == {"baseline"}
+    idx = historical_draws(args, "agreed", "all", 4, 3)
+    assert not np.array_equal(idx, historical_draws(args, "agreed", "all", 4, 2))
+    for metric, delta in (
+        ("acc@1", np.array([-1., 1., 1., 0.])),
+        ("acc@5", np.zeros(4)),
+        ("acc@10", np.zeros(4)),
+        ("mrr", np.array([.5 - 1, 1 - 1 / 3, 1 - 1 / 3, 0.])),
+    ):
+        assert got.loc[metric, "estimate"] == pytest.approx(delta.mean())
+        np.testing.assert_allclose(
+            got.loc[metric, ["ci_lo", "ci_hi"]].to_numpy(dtype=float),
+            np.percentile(delta[idx].mean(axis=1), [2.5, 97.5]),
+        )
+    best = pd.read_csv(results / "best_methods_train.csv")
+    assert best["method"].tolist() == ["sif_only"]
+    info = json.loads((results / "comparison_info.json").read_text())
+    latex = dr.differences(diffs, best, info)
+    row = next(line for line in latex.splitlines() if line.startswith("ABTT $-$ Base"))
+    assert row.startswith(r"ABTT $-$ Base & mT5-base$^{\dagger}$ & ABTT & $+$25.0 [$-$77.5, 100.0]")
+
+
+def test_compare_counts_key_sources_and_excludes_only_unmapped_typed_agreements(parity_scoring):
+    args = parity_scoring
+    final_path = args.snapshot / "ccl_key_assignments.csv"
+    reviewer_path = args.snapshot / "ccl_key_assignments_reviewers_only.csv"
+    final = pd.read_csv(final_path)
+    final["key_source"] = ["model_suggestion", "final_answer", "reviewer_typed", "both",
+                           "both", "model_suggestion", "model_suggestion", None, None, "reviewer_typed"]
+    final.loc[2, "ccl_key"] = " k.3 "
+    final.loc[6, ["status", "ccl_key"]] = ["agreed", "OUTSIDE.PICKED"]
+    final.to_csv(final_path, index=False)
+    reviewers = pd.read_csv(reviewer_path)
+    reviewers.loc[[1, 3], "ccl_key"] = "OUTSIDE.TYPED"
+    reviewers.loc[[1, 3], "key_source"] = ["reviewer_typed", "both"]
+    reviewers.to_csv(reviewer_path, index=False)
+
+    sd.cmd_score(args)
+    dp.cmd_compare(args)
+    results = args.out_dir / "results"
+    info = json.loads((results / "comparison_info.json").read_text())
+    assert info["agreed_key_source_counts"] == {
+        "model_suggestion": 2, "reviewer_typed": 2, "both": 1, "final_answer": 1, "unknown": 0,
+    }
+    assert info["status_counts"]["agreed"] == 6
+    assert info["agreed_typed_outside_benchmark_excluded"] == 1
+    assert info["reviewers_agreed_typed_outside_benchmark_excluded"] == 2
+    assert "OUTSIDE" not in (results / "comparison_info.json").read_text()
+
+    counts = {"agreed": 5, "agreed_plus_conflict": 7, "conflict": 2, "reviewers_agreed": 3}
+    for path in ("accuracy_long.csv", "reference_accuracy_long.csv"):
+        frame = pd.read_csv(results / path)
+        frame = frame[(frame["seen_group"] == "all") & (frame["metric"] == "acc@5")]
+        if "baseline" in set(frame["method"]):
+            frame = frame[frame["method"] == "baseline"]
+        rows = frame.set_index("label_set")
+        assert rows["n"].to_dict() == counts
+        assert rows.loc["agreed", "value"] == pytest.approx(4 / 5)  # The unmapped pick is a miss.
+    diffs = pd.read_csv(results / "paired_differences.csv")
+    base_vs_ref = diffs[(diffs["contrast"] == "model_minus_reference")
+                       & (diffs["method"] == "baseline") & (diffs["seen_group"] == "all")]
+    assert base_vs_ref.groupby("label_set")["n"].first().to_dict() == counts
+
+
+def test_entirely_outside_benchmark_has_no_accuracy_cohort(parity_scoring):
+    args = parity_scoring
+    final_path = args.snapshot / "ccl_key_assignments.csv"
+    final = pd.read_csv(final_path).assign(
+        key_source="reviewer_typed", status="agreed", ccl_key="OUTSIDE.TYPED", decided=0,
+    )
+    final.to_csv(final_path, index=False)
+    final.to_csv(args.snapshot / "ccl_key_assignments_reviewers_only.csv", index=False)
+    sd.cmd_score(args)
+    dp.cmd_compare(args)
+    results = args.out_dir / "results"
+    for path in ("accuracy_long.csv", "reference_accuracy_long.csv", "paired_differences.csv"):
+        assert pd.read_csv(results / path).empty
+    info = json.loads((results / "comparison_info.json").read_text())
+    assert info["agreed_typed_outside_benchmark_excluded"] == len(final)
+
+
 def test_paired_ci_uses_common_queries_same_resamples_and_keeps_misses(monkeypatch):
     q = pd.DataFrame({"status": ["agreed"] * 5, "reviewer_status": ["agreed"] * 5,
+                      "typed_outside_benchmark": False, "reviewer_typed_outside_benchmark": False,
                       "seen_group": ["model"] * 5})
     # Query 2 is excluded on the a side, query 4 on the b side (the reference's OOV case).
     a = {"final": np.array([1., 2., np.nan, np.inf, 1.])}
@@ -706,8 +836,10 @@ def test_layer_sweep_covers_cache_layers_uses_each_train_d_and_marks_whitening(t
             np.ones((6, 16), dtype=np.float32))
     q = pd.DataFrame({
         "query_row": np.arange(6), "status": ["agreed"] * 6,
-        "label_cols": [[i % 6] for i in range(6)],
+        "label_cols": [[]] + [[i] for i in range(1, 6)],
         "reviewer_label_cols": [[i % 6] for i in range(6)],
+        "reviewer_status": "agreed", "reviewer_typed_outside_benchmark": False,
+        "typed_outside_benchmark": [True] + [False] * 5,
     })
     training = pd.DataFrame([
         {"model": MODEL, "repr": "hidden", "pooling": "mean", "layer": layer,
@@ -751,8 +883,9 @@ def test_layer_sweep_covers_cache_layers_uses_each_train_d_and_marks_whitening(t
     baseline = result[(result["method"] == "baseline") & (result["layer"] == 1)].iloc[0]
     direct = sd.score_one(MODEL, "baseline", 1, None, ctx)
     ranks = dp.rank_vectors(sd.rank_order(direct["scores"]), direct["excluded_queries"], q)["final"]
-    assert baseline["acc@1"] == pytest.approx(sd.metric_block(ranks)["acc@1"])
-    assert baseline["mrr"] == pytest.approx(sd.metric_block(ranks)["mrr"])
+    assert baseline["n"] == 5
+    assert baseline["acc@1"] == pytest.approx(sd.metric_block(ranks[1:])["acc@1"])
+    assert baseline["mrr"] == pytest.approx(sd.metric_block(ranks[1:])["mrr"])
     # A radically different dataset-2 answer set cannot change D.
     q["status"] = "no_key"
     dp.cmd_layers(args)

@@ -815,7 +815,8 @@ mT5-base is therefore the label source, marked $\dagger$ in every dataset-2 tabl
 Each agreed witness is ranked against all 840 testbed directories, which hold 1,705 witnesses.
 As in routing, a directory scores a witness by its highest cosine with any member, but there is no \texttt{NEW} pseudo-directory and no threshold.
 Acc@1 is the share of witnesses whose top-ranked directory carries the agreed key, and MRR is the mean reciprocal rank of that directory.
-A key that matches no testbed directory counts as a miss.
+We exclude agreed keys that were typed and match no testbed directory, since they are not retrieval targets.
+Other keys that match no testbed directory count as misses.
 The code release also scores the witnesses with conflicting keys, at the best rank among their keys, and the reviewers' own keys without later final answers; the tables use the agreed keys only.
 
 \paragraph{Selection.}
@@ -830,7 +831,7 @@ A bootstrap replicate draws reviewed witnesses with replacement ($B=2{,}000$, se
 A paired difference resamples the witnesses that both of its terms can rank, with the same draws for both.
 Intervals are 95\% percentiles.
 Table~\ref{tab:dataset2_mrr} gives MRR, and Table~\ref{tab:dataset2_headline_ci_diffs} the paired differences.
-The scorer emits a paired train-best minus Base interval, not ABTT minus Base, so ABTT's gain has a paired interval only where ABTT is the train-best method.
+The scorer estimates ABTT minus Base separately from train-best minus Base, even when ABTT is the train-best method.
 
 \paragraph{Depth.}
 Figure~\ref{fig:dataset2_depth} gives acc@1 at every layer.

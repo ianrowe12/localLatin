@@ -15,6 +15,9 @@ from run_resubmit_unlabelled_retrieval import resolve_source_path
 
 REFERENCE = "tfidf_char35"
 REFERENCE_DISPLAY = "Char. n-grams"
+ABTT_MINUS_BASELINE = "abtt_minus_baseline"
+PAIRED_STREAM = 2
+ABTT_MINUS_BASELINE_STREAM = 3
 METRICS = ("acc@1", "acc@5", "acc@10", "mrr")
 MISSING = "missing_cache"
 
@@ -40,24 +43,11 @@ def context(args):
 
 
 def labels(args, ctx):
-    q = sd.load_snapshot(Path(args.snapshot), ctx["query_names"])
-    index = sd.key_to_dir_index(ctx["dir_names"])
-    q["label_cols"], q["unmapped_keys"] = sd.label_dirs(q, index)
-    reviewers = q[["reviewer_status", "reviewer_ccl_key"]].rename(
-        columns={"reviewer_status": "status", "reviewer_ccl_key": "ccl_key"},
-    ).assign(conflicting_keys="")
-    q["reviewer_label_cols"], _ = sd.label_dirs(reviewers, index)
-    return q
+    return sd.scoring_labels(Path(args.snapshot), ctx["query_names"], ctx["dir_names"])
 
 
 def groups(q):
-    sets = {
-        "agreed": q["status"] == "agreed",
-        "agreed_plus_conflict": q["status"].isin(["agreed", "conflict"]),
-        "conflict": q["status"] == "conflict",
-        "reviewers_agreed": q["reviewer_status"] == "agreed",
-    }
-    for name, mask in sets.items():
+    for name, mask in sd.scoring_label_sets(q).items():
         yield name, "all", mask.to_numpy()
         for group in sorted(q.loc[mask, "seen_group"].unique()):
             yield name, group, (mask & (q["seen_group"] == group)).to_numpy()
@@ -178,7 +168,7 @@ def best_methods(selection):
             .drop(columns=["_order", "_model_order"]))
 
 
-def paired_rows(args, q, a, b, metadata, status=sd.SCORED, reason=""):
+def paired_rows(args, q, a, b, metadata, status=sd.SCORED, reason="", *, stream=PAIRED_STREAM):
     for name, group, mask in groups(q):
         if not mask.any():
             continue
@@ -190,7 +180,7 @@ def paired_rows(args, q, a, b, metadata, status=sd.SCORED, reason=""):
             valid[:] = False
         n = int(valid.sum())
         cell_status = status if status != sd.SCORED or n else "no_paired_queries"
-        idx = draws(args, name, group, n, 2) if n else None
+        idx = draws(args, name, group, n, stream) if n else None
         for metric in METRICS:
             estimate = lo = hi = None
             if n:
@@ -249,14 +239,27 @@ def cmd_compare(args):
             "contrast": "model_minus_reference", "model": s.display, "method": s.method,
             "reference_method": REFERENCE, "layer": s.layer, "D": s.D,
         }, status, s.reason if status != MISSING else "selected cache ranking absent"))
-    for s in best.itertuples():
-        a, b = cells.get((s.model, s.method)), cells.get((s.model, "baseline"))
-        contrasts.extend(paired_rows(args, q, a, b, {
-            "contrast": "best_minus_baseline", "model": s.display, "method": s.method,
-            "reference_method": "baseline", "layer": s.layer, "D": s.D,
-        }, sd.SCORED if a and b else MISSING, "" if a and b else "selected cache ranking absent"))
-    pd.DataFrame(rows).to_csv(results / "reference_accuracy_long.csv", index=False)
-    pd.DataFrame(contrasts).to_csv(results / "paired_differences.csv", index=False)
+    for contrast, selected, stream in (
+        ("best_minus_baseline", best, PAIRED_STREAM),
+        (ABTT_MINUS_BASELINE, selection[selection["method"] == "abtt_optimal"],
+         ABTT_MINUS_BASELINE_STREAM),
+    ):
+        for s in selected.itertuples():
+            a, b = cells.get((s.model, s.method)), cells.get((s.model, "baseline"))
+            status = s.status if s.status != sd.SCORED else (sd.SCORED if a and b else MISSING)
+            contrasts.extend(paired_rows(args, q, a, b, {
+                "contrast": contrast, "model": s.display, "method": s.method,
+                "reference_method": "baseline", "layer": s.layer, "D": s.D,
+            }, status, s.reason if status != MISSING else "selected cache ranking absent",
+                stream=stream))
+    pd.DataFrame(rows, columns=[
+        "label_set", "seen_group", "n", "n_excluded", "model", "method", "layer", "D",
+        "metric", "value", "ci_lo", "ci_hi", "status", "reason", "bootstrap_stream",
+    ]).to_csv(results / "reference_accuracy_long.csv", index=False)
+    pd.DataFrame(contrasts, columns=[
+        "contrast", "model", "method", "reference_method", "layer", "D", "label_set", "seen_group",
+        "metric", "n", "n_excluded", "estimate", "ci_lo", "ci_hi", "status", "reason",
+    ]).to_csv(results / "paired_differences.csv", index=False)
     best.to_csv(results / "best_methods_train.csv", index=False)
     sd.save_ranking(out / "rankings" / f"{REFERENCE}__reference.npz",
                     reference, REFERENCE, REFERENCE, -1, ctx)
@@ -264,6 +267,8 @@ def cmd_compare(args):
                   "reviewer_rank": ref_ranks["reviewers"]}).to_csv(
         results / "reference_per_query_ranks.csv", index=False,
     )
+    sources = q.loc[q["status"].eq("agreed"), "key_source"]
+    sources = sources.where(sources.isin(sd.KEY_SOURCES), "unknown").value_counts()
     info = {
         "seed": args.seed, "n_boot": args.n_boot, "interval": "percentile95",
         "bootstrap_unit": "reviewed query",
@@ -272,6 +277,12 @@ def cmd_compare(args):
         "paired_bootstrap": "shared named draws on each contrast's non-excluded intersection",
         "status_counts": q["status"].value_counts().to_dict(),
         "reviewer_status_counts": q["reviewer_status"].value_counts().to_dict(),
+        "abtt_minus_baseline_bootstrap": "independent named paired stream",
+        "agreed_key_source_counts": {source: int(sources.get(source, 0)) for source in sd.KEY_SOURCES},
+        "agreed_typed_outside_benchmark_excluded": int(q["typed_outside_benchmark"].sum()),
+        "reviewers_agreed_typed_outside_benchmark_excluded": int(
+            q["reviewer_typed_outside_benchmark"].sum(),
+        ),
     }
     (results / "comparison_info.json").write_text(json.dumps(info, indent=2) + "\n")
     print(f"Wrote reference and paired comparisons -> {results}")
@@ -317,7 +328,7 @@ def layer_d(training, model, method, layer):
 def cmd_layers(args):
     ctx = context(args)
     q = labels(args, ctx)
-    agreed = (q["status"] == "agreed").to_numpy()
+    agreed = sd.scoring_label_sets(q)["agreed"].to_numpy()
     training = train_rows(args)
     rows = []
     for model, method, layer in layer_cells(ctx, training):

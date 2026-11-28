@@ -50,12 +50,12 @@ rewrites any original `score` artifact.
 | `results/reference_per_query_ranks.csv` | Reference ranks against final and reviewer-only labels, pseudonymous query IDs only |
 | `rankings/tfidf_char35__reference.npz` | Full reference directory ranking with exclusion masks |
 | `results/best_methods_train.csv` | Best non-baseline method per model, chosen only by benchmark-v1 train DirAcc@1 |
-| `results/paired_differences.csv` | Every model/method minus n-grams, and each train-best method minus its model's baseline, acc@1/5/10 and MRR, all label sets and seen-model groups |
-| `results/comparison_info.json` | Seed, replicate count, bootstrap unit, selection rule and final/reviewer status counts, including conflicts |
+| `results/paired_differences.csv` | Every model/method minus n-grams, train-best minus Base, and mean-pooled `abtt_optimal` minus Base (`abtt_minus_baseline`), acc@1/5/10 and MRR, all label sets and seen-model groups |
+| `results/comparison_info.json` | Seed, replicate count, bootstrap unit, selection rule, final/reviewer status counts, aggregate agreed key-source counts and typed keys excluded from each agreed set |
 | `results/per_layer.csv` | Agreed acc@1 and MRR, D and its train provenance, exclusions and status for every method and unlabelled cache layer |
 | `paper/dataset2_headline_main.tex` | Agreed acc@1 in dataset 1's layout: Base, ABTT and the train-best method per model, with CIs, plus n-grams; arrows mark cells whose paired n-gram interval excludes zero |
 | `paper/dataset2_headline_mrr.tex` | The same table for MRR |
-| `paper/dataset2_headline_ci_diffs.tex` | Agreed paired differences: train-best minus Base, n-grams minus ABTT, n-grams minus train-best (dataset 1's sign) |
+| `paper/dataset2_headline_ci_diffs.tex` | Agreed paired differences: train-best minus Base, ABTT minus Base, n-grams minus ABTT, n-grams minus train-best (dataset 1's sign) |
 | `paper/fig_dataset2_depth.pdf`, `paper/fig_dataset2_depth.png` | Agreed acc@1 by layer, Base and ABTT, n-gram reference, in dataset 1's depth-figure layout |
 
 `compare` and `layers` accept the original cache, split, selection and output
@@ -94,19 +94,33 @@ out-of-vocabulary reference vectors are excluded, not arbitrary zero-score wins.
 All four existing label sets are retained: `agreed`, `agreed_plus_conflict`,
 `conflict`, `reviewers_agreed`. The last uses the separate reviewer-only
 assignment file, including its own keys. Conflicts take the best rank among
-their mapped keys. Unmapped keyed labels remain misses, not exclusions.
+their mapped keys. Agreed keys with typed provenance (`reviewer_typed` or
+`both`) that do not map to any of the 840 benchmark directories are not
+retrieval targets. They are excluded from `agreed` and `agreed_plus_conflict`,
+or from `reviewers_agreed` when the reviewer-only assignment meets that rule.
+Other unmapped keyed labels remain misses.
 `no_key` has no known correct directory, so is counted but not assigned a
 retrieval accuracy; the existing served-list diagnostic is unchanged.
+
+`agreed_key_source_counts` in `comparison_info.json` tallies all final `agreed`
+assignments before exclusions, using the export's provenance: `model_suggestion`,
+`reviewer_typed`, `both` (picked and typed), or `final_answer` (no matching
+reviewer claim). Absent or unrecognized provenance goes into `unknown`. A final
+answer that matches a reviewer claim retains that claim's provenance. The two
+`*_typed_outside_benchmark_excluded` counts give the exclusions separately for
+final and reviewer-only agreement. These totals count witnesses, not reviewers
+or distinct key strings.
 
 Reference CIs use the exact legacy `score` draws when a cell has the same
 non-excluded query cohort. If no such cell exists, an explicitly identified
 named reference stream is necessary because the cohort differs. Paired CIs
 resample the common non-excluded queries of both terms and take each
 replicate's difference, not a difference of marginal interval endpoints.
-These comparisons have their own named streams, independent of every legacy
-stream and stable across model order. Infinite ranks are misses and remain
-in the sample; only excluded (`NaN`) ranks leave it. The bootstrap unit is a
-reviewed query, not dataset 1's test-directory unit.
+ABTT minus Base uses its own named stream without changing the existing
+reference or paired draws. The streams are stable across model order.
+Infinite ranks are misses and remain in the sample; only excluded (`NaN`)
+ranks leave it. The bootstrap unit is a reviewed query, not dataset 1's
+test-directory unit.
 
 Layers are always those selected on benchmark-v1 train. Among the selected
 non-baseline methods, "best" maximizes train DirAcc@1, with ties in the
