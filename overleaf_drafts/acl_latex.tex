@@ -431,7 +431,7 @@ The task is lexically solvable by design, and a character n-gram reference ties 
 The fine-tuning test is small (499 pairs, at most eight epochs), and its references are flattered by directory overlap with the training pairs (Section~\ref{sec:routing}).
 Our intervals resample test directories with the layer, threshold and ABTT fit held fixed; they cover test sampling and not the choice of split.
 ABTT needs enough text to estimate principal components, so smaller archives need separate study.
-Components fit on other CCL text restore every collapsed layer but lower routing accuracy, while still raising nearest-neighbour accuracy on the full testbed (Appendix~\ref{app:external_abtt}).
+Components fit on other CCL text restore every collapsed layer but route less accurately than components fit on the training split (Appendix~\ref{app:external_abtt}).
 
 The labels are expert-assigned, but by one project.
 Its director or supervised graduate students assigned the keys, and verification is by collation in the project's parallel display, not by independent double annotation.
@@ -702,13 +702,17 @@ Besides ABTT with fixed $D$, we test three rescalings after subtracting the decr
 Per-coordinate standardization divides each coordinate by its standard deviation over the decretal vectors.
 Per-component standardization projects onto the top $r$ principal components of the decretal vectors and divides each score by that component's standard deviation, which is whitening to $r$ dimensions; variance scaling divides by the component's variance instead.
 A collapsed layer counts as restored when the pair AUROC over all testbed witness pairs reaches 0.90.
-Acc@1 here is leave-one-out nearest-neighbour accuracy: each of the 1,160 witnesses with a same-directory partner retrieves its most similar other witness, with no threshold and no \texttt{NEW} option, so it is not comparable with DirAcc@1.
+We call leave-one-out nearest-neighbour accuracy NN@1: each of the 1,160 witnesses with a same-directory partner retrieves its most similar other witness, with no threshold and no \texttt{NEW} option, so it is not comparable with DirAcc@1.
 As a check, this pipeline's uncorrected test AUROC matches the main evaluation within $10^{-6}$ at all 100 panel layers.
 Centering and ABTT with one component restore no collapsed layer, and per-coordinate standardization restores 12.
-ABTT with $D=3$ restores 23, against all 26 with the training fit (Table~\ref{tab:d_ablation}), and $D=10$ restores all 26, as does every per-component rescaling.
-Every correction raises median Acc@1 over the 100 panel layers above the uncorrected 0.826.
-ABTT with $D=10$ reaches 0.922 and per-component standardization with $r=256$ reaches 0.926, against 0.906 for ABTT with $D=3$ fit on all testbed witnesses.
-We report fixed settings because choosing a layer by its decretal AUROC mostly picks uncollapsed layers.
+ABTT with $D=3$ restores 23, missing mT5-base layers 8 to 10 (0.888 to 0.895).
+Scored on test pairs only, as in Table~\ref{tab:d_ablation}, the same fit restores all 26, as the training fit does.
+$D=10$ restores all 26, as does every per-component rescaling.
+Every correction raises median NN@1 over the 100 panel layers above the uncorrected 0.826.
+The gain is not uniform: centering lowers NN@1 at 59 of the 100 layers, and variance scaling with $r=64$ at 41.
+ABTT with $D=10$ reaches 0.922 and per-component standardization with $r=256$ reaches 0.926; at $D=3$, ABTT fit on the decretal excerpts reaches 0.900, against 0.906 when fit on all testbed witnesses.
+We report fixed settings because choosing the layer and setting by decretal AUROC is unreliable.
+For 30 of the 36 model and correction pairs, that choice falls short of the best testbed AUROC for the correction (median shortfall 0.014).
 
 \begin{table}[t]
 \centering
@@ -716,7 +720,7 @@ We report fixed settings because choosing a layer by its decretal AUROC mostly p
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcc}
 \toprule
-\textbf{Correction} & \textbf{Restored} & \textbf{Acc@1} \\
+\textbf{Correction} & \textbf{Restored} & \textbf{NN@1} \\
 \midrule
 None & 0 & 0.826 \\
 Centering & 0 & 0.829 \\
@@ -735,7 +739,7 @@ Component var., $r=256$ & 26 & 0.904 \\
 ABTT, $D=3$ & 26 & 0.906 \\
 \bottomrule
 \end{tabular}
-\caption{Corrections fit on the 439 decretal-excerpt vectors only, then applied to all 1,705 testbed witnesses. Restored: collapsed layers (of 26) whose pair AUROC over all testbed pairs reaches 0.90. Acc@1: median over the 100 panel layers of leave-one-out nearest-neighbour accuracy, not comparable with DirAcc@1. SD: divide by the decretal standard deviation of each coordinate, or of each of the top $r$ decretal principal components; var.: divide by the component's variance. The reference row fits on the scored witnesses without labels.}
+\caption{Corrections fit on the 439 decretal-excerpt vectors only, then applied to all 1,705 testbed witnesses. Restored: collapsed layers (of 26) whose pair AUROC over all testbed pairs reaches 0.90. NN@1: median over the 100 panel layers of leave-one-out nearest-neighbour accuracy, not comparable with DirAcc@1. SD: divide by the decretal standard deviation of each coordinate, or of each of the top $r$ decretal principal components; var.: divide by the component's variance. The reference row fits on the scored witnesses without labels.}
 \label{tab:external_fixes}
 \end{table}
 
