@@ -376,11 +376,10 @@ After fine-tuning, ABTT no longer helps ranking: AUROC falls slightly in point e
 \input{tables/dataset2_headline_main}
 
 \paragraph{On held-out dataset~2, post-processing again helps and no encoder beats the n-gram reference.}
-% dataset-2 snapshot of 2026-11-15: recheck every number and tie in this paragraph
-% against the regenerated dataset2_* tables after the final rescoring.
 On dataset~2 (Section~\ref{sec:dataset2}; Table~\ref{tab:dataset2_headline}), acc@1 ranks the 840 directories with no \texttt{NEW} option, so it is not comparable with DirAcc@1.
 The train-best post-processing raises acc@1 by 5 to 10 points for LaTa, PhilTa, LaBSE, Qwen3-0.6B and KaLM-mini, and by 30 for mT5-base, each paired interval excluding zero (Table~\ref{tab:dataset2_headline_ci_diffs}).
 Qwen3-8B, whose train-best method pools the last token, gains nothing.
+ABTT on mean pooling raises acc@1 over Base for all seven encoders, by 3.6 to 8.6 points and by 31.3 for mT5-base, Qwen3-8B included (4.2), each paired interval excluding zero.
 The character n-gram reference reaches 95.5 acc@1, and no encoder setting beats it.
 With their train-best methods, PhilTa is 0.3 points above it and LaTa 1.4 below, both intervals including zero; the other five fall below it with intervals excluding zero.
 With ABTT, three encoders tie it and four fall below it.
@@ -440,12 +439,9 @@ Collation needs at least two witnesses of a key, and 545 of the 840 directories 
 
 Dataset~2 has its own bias.
 A witness usually receives a key only if a reviewer found its source among the ten directories an encoder ranked highest, for most witnesses mT5-base.
-% dataset-2 snapshot: recount typed and final-answer keys after the final rescoring.
 Reviewers could also type a key the list lacked, and the project director can record a final answer, but in the snapshot all 662 agreed keys were picked from a list.
 The scored witnesses therefore favor those that mT5-base already places, and they cannot show how often an encoder misses a source that no list contained.
 Witnesses answered with ``none of the ten'' have no known directory; we do not score them, and we do not read them as new sources.
-% TODO(final snapshot): drop the next sentence once the final snapshot is rescored and rendered.
-Its results come from a review snapshot of 15 November 2026; the final snapshot will be rescored with the same code and the same training-split selections.
 
 \section*{Ethical Considerations}
 
@@ -843,16 +839,14 @@ Over five reseedings, DirAcc@1 is 68.3 $\pm$ 7.1 for BM25, 91.1 $\pm$ 0.5 for ch
 \label{app:dataset2}
 
 This appendix gives the details of dataset~2 that Sections~\ref{sec:dataset2} and~\ref{sec:routing} leave out.
-% dataset-2 snapshot of 2026-11-15: every count and number in this appendix comes from it;
-% update them from the regenerated dataset2_* tables and comparison_info.json after the final rescoring.
 
 \paragraph{Review.}
 % TODO(reviewers): description and credit pending
 Reviewers working with the CCL project judged the 2,238 witnesses in our review tool, which showed each witness beside the ten testbed directories an encoder ranked highest.
 A reviewer picked the directory that shares the witness's source or answered that none of the ten did, and with that answer could type the source's key.
 The project director can also record a final answer that settles a witness.
-% dataset-2 snapshot: recount typed and final-answer keys after the final rescoring.
-In the snapshot no agreed key was typed or set by a final answer: all 662 were picked from a list.
+Dataset~2 is the review snapshot of 1 December 2026.
+In it no agreed key was typed or set by a final answer: all 662 were picked from a list.
 In the snapshot, 2,237 witnesses are reviewed: 662 have one agreed key, 66 have conflicting keys and 1,509 have no key.
 Most lists came from mT5-base, with SIF+ABTT at the layer deployed in the tool: 603 of the 662 agreed witnesses were judged on its lists alone, and the other 59 on lists from another panel encoder or from more than one.
 mT5-base is therefore the label source, marked $\dagger$ in every dataset-2 table and figure.
@@ -861,7 +855,7 @@ mT5-base is therefore the label source, marked $\dagger$ in every dataset-2 tabl
 Each agreed witness is ranked against all 840 testbed directories, which hold 1,705 witnesses.
 As in routing, a directory scores a witness by its highest cosine with any member, but there is no \texttt{NEW} pseudo-directory and no threshold.
 Acc@1 is the share of witnesses whose top-ranked directory carries the agreed key, and MRR is the mean reciprocal rank of that directory.
-A key that matches no testbed directory counts as a miss.
+An agreed key that names no testbed directory would be left out of the scores and counted in the code release's outputs; the snapshot has none.
 The code release also scores the witnesses with conflicting keys, at the best rank among their keys, and the reviewers' own keys without later final answers; the tables use the agreed keys only.
 
 \paragraph{Selection.}
@@ -876,7 +870,7 @@ A bootstrap replicate draws reviewed witnesses with replacement ($B=2{,}000$, se
 A paired difference resamples the witnesses that both of its terms can rank, with the same draws for both.
 Intervals are 95\% percentiles.
 Table~\ref{tab:dataset2_mrr} gives MRR, and Table~\ref{tab:dataset2_headline_ci_diffs} the paired differences.
-The scorer emits a paired train-best minus Base interval, not ABTT minus Base, so ABTT's gain has a paired interval only where ABTT is the train-best method.
+The table gives ABTT minus Base for every encoder; where ABTT is the train-best method, this is the train-best minus Base interval.
 
 \paragraph{Depth.}
 Figure~\ref{fig:dataset2_depth} gives acc@1 at every layer.
