@@ -169,7 +169,6 @@ Three are raw T5 encoders with no embedding objective: the Latin LaTa \citep{lat
 Three are embedding-trained: LaBSE \citep{feng2022labse}, Qwen3-Embedding-0.6B \citep[Qwen3-0.6B;][]{qwen3embedding2025} and KaLM-mini \citep{kalm2025embedding}.
 The other five are raw: T5-efficient-base and four controls, each matched to another model in Section~\ref{sec:models}: the encoder-only siblings LaBERTa \citep{laberta2023card} and PhilBERTa \citep{riemenschneider2023lata}, and the English T5 encoders T5-v1.1-base \citep{t5v11release} and the original T5-base \citep{raffel2020t5}.
 We mean-pool the hidden states of every transformer block, dropping only padding and tokens that decode to no text, such as SentencePiece's bare word-boundary piece; special tokens such as \texttt{</s>} and punctuation are kept.
-Appendix~\ref{app:lasttok} compares last-token pooling.
 Table~\ref{tab:all_models} lists all thirteen models, adding Sentence-T5 \citep{ni2022sentencet5} and SPhilBERTa \citep{riemenschneider2023sphilberta}.
 A fourteenth checkpoint, Qwen3-Embedding-8B \citep[Qwen3-8B;][]{qwen3embedding2025}, is added on dataset~2 only.
 
@@ -447,7 +446,7 @@ Witnesses answered with ``none of the ten'' have no known directory; we do not s
 The testbed holds early medieval legal texts, transcribed from manuscripts and early printings, and contains no personal data.
 The Carolingian Canon Law project publishes its material under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0 license \citep{ccl2026about}.
 The project has confirmed in writing that the license covers the transcriptions, annotations and markup in the exports we use and that, in the view of the project's Advisory Board, attribution to the project suffices; the project's interface credits the transcriber and proofreader of each unit.
-The project's corpus keeps growing and being corrected, so the testbed is a dated snapshot (version 1), fixed by a sha256 manifest of its 1,705 labeled files, and every number in this paper comes from it.
+The project's corpus keeps growing and being corrected, so the testbed is a dated snapshot (version 1), fixed by a sha256 manifest of its 1,705 labeled files, and every testbed number in this paper comes from it.
 We will release it under the same license, in coordination with the project's periodic versioned exports, and later versions will follow those exports.
 The intended use is research on retrieval and on assisted source identification: the system ranks candidates for an expert to judge and does not identify sources on its own.
 The English control sample consists of public-domain US court opinions from the Caselaw Access Project \citep{cap2024}, which name litigants; we use it only for label-free geometry statistics and do not release it.
@@ -508,6 +507,72 @@ We extract hidden states with PyTorch \citep{paszke2019pytorch} and Hugging Face
 BM25 is our own implementation.
 
 \FloatBarrier
+\section{Fitting the Correction Without the Split}
+\label{app:external_abtt}
+
+% TODO(provenance): confirm source of the decretal-excerpt files
+ABTT uses no labels, so its mean and components need not come from the training split (Section~\ref{sec:setup}).
+Here we fit them, and three rescalings, on another set of CCL files, separate from the testbed and dataset~2: 439 labeled witnesses in 104 directories, from files provided with the CCL materials and organized as decretal excerpts, embedded with the same model settings and pooling filter as the testbed.
+None of these files repeats a testbed witness exactly, and 2 of the 439 reach a character 5-gram Jaccard similarity of 0.5 or more with one.
+We use the decretal fit in two ways.
+In the first, it replaces only the training fit: the layer, $D$ and threshold are still selected on training labels, and scores are on the test split.
+In the second, no testbed text or label enters any fit or setting, and scores are over all 1,705 testbed witnesses.
+
+\paragraph{Decretal fit, settings from training labels.}
+To compare two top-$D$ subspaces we average the squared cosines of their principal angles.
+The score is 1 for identical subspaces and about $D/d$ for random subspaces in $d$ dimensions.
+At all 26 collapsed layers, the first component fit on the decretal excerpts matches the training one (0.886 or more, median 0.998); at 8 of the other 10 raw T5 layers it does not (below 0.5), and for the embedding-trained encoders the median over layers is 0.433 to 0.703.
+The top 3 and top 10 subspaces are only partly shared (0.469 to 0.929), against 0.848 to 0.995 between the training and test splits of the testbed.
+With the decretal fit and $D$ selected on training DirAcc@1, ABTT still restores all 26 collapsed layers (median test AUROC 0.965, against 0.977 with the training fit), but DirAcc@1 falls at 95 of the 100 panel layers (median change over all layers $-3.7$ points, largest fall 12.8).
+Fitting on all 1,705 testbed witnesses without labels matches the training fit (median differences: AUROC $-0.001$, DirAcc@1 $+0.6$ points), but that fit sees the test text.
+Components from other text thus repair the collapse, at some cost to routing.
+
+\paragraph{Decretal fit, no testbed text or label.}
+Table~\ref{tab:external_fixes} fits the corrections on the decretal excerpts alone and applies them to all 1,705 testbed witnesses.
+Besides ABTT with fixed $D$, we test three rescalings after subtracting the decretal mean (defined in the table caption); per-component standardization is whitening to $r$ dimensions.
+A collapsed layer counts as restored when the pair AUROC over all testbed witness pairs reaches 0.90.
+We call leave-one-out nearest-neighbour accuracy NN@1: each of the 1,160 witnesses with a same-directory partner retrieves its most similar other witness, with no threshold and no \texttt{NEW} option, so it is not comparable with DirAcc@1.
+As a check, this pipeline's uncorrected test AUROC matches the main evaluation within $10^{-6}$ at all 100 panel layers.
+Centering and ABTT with one component restore no collapsed layer, and per-coordinate standardization restores 12.
+ABTT with $D=3$ restores 23, missing mT5-base layers 8 to 10 (0.888 to 0.895).
+Scored on test pairs only, as in Table~\ref{tab:d_ablation}, the same fit restores all 26, as the training fit does.
+$D=10$ restores all 26, as does every per-component rescaling.
+Every correction raises median NN@1 over the 100 panel layers above the uncorrected 0.826.
+The gain is not uniform: centering lowers NN@1 at 59 of the 100 layers, and variance scaling with $r=64$ at 41.
+ABTT with $D=10$ reaches 0.922 and per-component standardization with $r=256$ reaches 0.926; at $D=3$, ABTT fit on the decretal excerpts reaches 0.900, against 0.906 when fit on all testbed witnesses.
+We report fixed settings because choosing the layer and setting by decretal AUROC is unreliable.
+Across the six panel models and six corrections, no correction included (36 combinations), that choice lands below the best testbed AUROC for the correction in 30 cases, by a median of 0.018.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Correction} & \textbf{Restored} & \textbf{NN@1} \\
+\midrule
+None & 0 & 0.826 \\
+Centering & 0 & 0.829 \\
+ABTT, $D=1$ & 0 & 0.859 \\
+ABTT, $D=3$ & 23 & 0.900 \\
+ABTT, $D=10$ & 26 & 0.922 \\
+Coordinate SD & 12 & 0.855 \\
+Component SD, $r=64$ & 26 & 0.858 \\
+Component SD, $r=128$ & 26 & 0.909 \\
+Component SD, $r=256$ & 26 & 0.926 \\
+Component var., $r=64$ & 26 & 0.846 \\
+Component var., $r=128$ & 26 & 0.896 \\
+Component var., $r=256$ & 26 & 0.904 \\
+\midrule
+\multicolumn{3}{l}{\emph{Reference: fit on all 1,705 testbed witnesses}} \\
+ABTT, $D=3$ & 26 & 0.906 \\
+\bottomrule
+\end{tabular}
+\caption{Corrections fit on the 439 decretal-excerpt vectors only, then applied to all 1,705 testbed witnesses. Restored: collapsed layers (of 26) whose pair AUROC over all testbed pairs reaches 0.90. NN@1: median over the 100 panel layers of leave-one-out nearest-neighbour accuracy, not comparable with DirAcc@1. SD: divide by the decretal standard deviation of each coordinate, or of each of the top $r$ decretal principal components; var.: divide by the component's variance. The reference row fits on the scored witnesses without labels.}
+\label{tab:external_fixes}
+\end{table}
+
+\FloatBarrier
 \section{Collapse by Depth: Further Diagnostics}
 \label{app:depth_extra}
 
@@ -532,30 +597,11 @@ This pattern does not carry over to T5-v1.1-base, whose collapsed layers sit at 
 The raw cosine gap, the margin a routing threshold works with, tracks ranking poorly: across the panel it correlates with AUROC at Spearman $+0.22$.
 The absence of a reliable ordering agrees with reports that geometric statistics do not reliably predict downstream performance \citep{kulkarni2026geometry,nastase2025geometry}.
 
-\paragraph{Cosine spread at the collapsed layers.}
-At the collapsed layers, test cosines spread across both signs.
-At mT5-base's collapsed layers the 5th percentile lies between $-0.83$ and $-0.77$ and the median between 0.84 and 0.90, with a standard deviation of about 0.75.
-At LaTa's collapsed layers the 5th percentile lies between $-0.50$ and $-0.26$, and the standard deviation reaches 0.63.
-In the embedding-trained models the standard deviation stays between 0.007 and 0.10 at every layer.
-Pooled passages at a collapsed layer therefore lie on both sides of one dominant direction, which Section~\ref{sec:localizing} examines.
-
 \paragraph{SIF at the collapsed layers.}
 At the collapsed layers SIF recovers about 80 percent of the ABTT gain in LaTa and PhilTa, and under 10 percent in mT5-base (Table~\ref{tab:sif_collapsed}).
 It stays below ABTT at every collapsed layer.
 
 \input{tables/sif_collapsed_summary}
-
-\paragraph{Score distributions.}
-Figure~\ref{fig:density} restates the collapse and the repair as score distributions rather than as summary metrics.
-At PhilTa's collapsed layer~8 the cosines of same-source and different-source pairs overlap almost completely, and ABTT separates them.
-Appendix~\ref{app:cluster_geometry} maps the whole collection for the three raw T5-family panel models.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{paper_fig_density_2x2.pdf}
-\caption{Test cosine distributions for PhilTa's last layer and collapsed layer~8, before and after ABTT. Same: pairs sharing a directory; Different: the rest; dashed, dotted lines: Same, Different means; gap: their difference. At layer~8 the two overlap almost completely until ABTT separates them.}
-\label{fig:density}
-\end{figure}
 
 \FloatBarrier
 \section{All Thirteen Models}
@@ -574,21 +620,17 @@ Per-layer values are in the code release.
 \input{tables/all_models}
 
 \paragraph{The sibling pairs.}
-Table~\ref{tab:d2_controls_abtt} gives the siblings by layer: LaBERTa rises from 0.826 at layer 1 to 0.910 at layer 12, and PhilBERTa stays between 0.883 and 0.923.
+Table~\ref{tab:d2_controls_abtt} gives the siblings by layer: LaBERTa rises from 0.826 at layer 1 to 0.910 at layer 12, and PhilBERTa stays between 0.883 and 0.923.\footnote{PhilBERTa's published tokenizer adds no sequence-boundary tokens, so the two whitespace-only witnesses pool to zero vectors; scoring without those two witnesses changes no AUROC by more than 0.0003.}
 Effective rank falls to 1.36 in LaTa and 1.81 in PhilTa, and never below 57.87 in LaBERTa or 82.12 in PhilBERTa (Table~\ref{tab:all_models}).
 Within each pair, several factors differ together.
 The T5 member is the encoder of an encoder-decoder, pretrained with span corruption; the sibling is an encoder-only RoBERTa-style model, pretrained with masked language modeling \citep{riemenschneider2023lata}.
 The T5 members use a SentencePiece tokenizer and the siblings a byte-level BPE tokenizer, so the tokens that enter the mean also differ.
 By their checkpoint configurations, the T5 members also use relative position biases, a gated-GELU feed-forward block and untied embeddings, and the siblings learned absolute positions, a GELU feed-forward block and tied embeddings.
-Two input details of the siblings' tokenizers matter for Table~\ref{tab:d2_controls_abtt}.
-LaBERTa's tokenizer encodes every space as its own token, so the indentation in the corpus text becomes tokens, which the pooling filter drops from the mean.
-PhilBERTa's published tokenizer adds no sequence-boundary tokens, so the two whitespace-only witnesses pool to zero vectors; scoring without those two witnesses changes no AUROC by more than 0.0003.
 
 \paragraph{T5-base and T5-v1.1-base.}
 The two checkpoints share their tokenizer, which splits the Latin corpus identically, the span-corruption objective, relative position biases and pre-layer RMS normalization, at the same depth and width \citep{raffel2020t5,t5v11release}.
 They differ in feed-forward block (ReLU with inner width 3072, against gated GELU with 2048), in embedding tying, and in pretraining.
-T5-base was pretrained on C4 mixed with supervised tasks, with dropout \citep{raffel2020t5}; T5-v1.1-base on C4 alone, without dropout by its release notes \citep{t5v11release}, although its released pretraining configuration sets a dropout rate of 0.1.
-Dropout does not separate the collapsing models from the others, because PhilTa was also pretrained with dropout \citep{riemenschneider2023lata}.
+T5-base was pretrained on C4 mixed with supervised tasks, with dropout \citep{raffel2020t5}; T5-v1.1-base on C4 alone, without dropout by its release notes \citep{t5v11release} (its released configuration sets 0.1), but dropout cannot be the difference, since PhilTa was also pretrained with it \citep{riemenschneider2023lata}.
 T5-base shows a weak form of the same depth profile: its top-PC share rises to 0.545 and its effective rank falls to 14.85 at layer 8, while its AUROC stays between 0.816 and 0.864.
 T5-v1.1-base recovers only partly at its last layer, to 0.772.
 T5-efficient-base \citep{tay2022scale} has T5-base's ReLU feed-forward with inner width 3072, tied embeddings, vocabulary, depth and width, and T5-v1.1-base's C4-only pretraining data; it was pretrained without dropout and on a much shorter run: 524,288 steps of 65,536 tokens, about 1/30 of the tokens of either, by the released training configurations.
@@ -648,13 +690,10 @@ The embedding-trained models barely react to zeroing: at the train-selected laye
 \input{tables/e1_coordinate_ablation}
 
 \paragraph{Zeroing more coordinates.}
-Figure~\ref{fig:e1_k_sweep} extends the zeroing to 400 coordinates.
-Under the variance ranking, zeroing restores none of the 26 layers up to 30 coordinates, 7 at 100, and 19 at 300 and 400.
-At the lowest-AUROC layers plotted in Figure~\ref{fig:e1_k_sweep}, LaTa and PhilTa pass 0.90 only after 200 and 150 coordinates are zeroed (0.924 and 0.937 at $k=400$), and mT5-base reaches only 0.779 at $k=400$, where its top-PC share is still 0.949.
-The random-coordinate curves in Figures~\ref{fig:localize}a and~\ref{fig:e1_k_sweep} are means over five random draws of the $k$ coordinates.
-Zeroing 400 random coordinates removes a median 55\% of the training variance, yet the median AUROC stays at 0.538, against 0.541 uncorrected.
-At the layers plotted in Figure~\ref{fig:e1_k_sweep}, random zeroing moves the AUROC of LaTa, PhilTa and mT5-base by at most 0.010, and zeroing by variance moves the embedding-trained models by at most 0.038.
-Top-PC share falls before AUROC recovers: at 100 zeroed coordinates it is below 0.2 at 19 layers, while only 7 are restored.
+Figure~\ref{fig:e1_k_sweep} extends the zeroing to 400 coordinates at each model's lowest-AUROC layer.
+Its random-coordinate curves, like those of Figure~\ref{fig:localize}a, are means over five random draws of the $k$ coordinates.
+Zeroing 400 random coordinates removes a median 55\% of the training variance, yet the median AUROC over the 26 collapsed layers stays at 0.538, against 0.541 uncorrected.
+Top-PC share falls before AUROC recovers: with 100 coordinates zeroed by variance it is below 0.2 at 19 layers, while only 7 are restored.
 
 \begin{figure}[t]
 \centering
@@ -679,65 +718,6 @@ At every collapsed layer the first component fit on training passages and the on
 The selection grid stops at $D=10$; extending it to $D=50$ changes test AUROC by at most 0.023.
 
 \input{tables/d_ablation}
-
-% TODO(provenance): confirm source of the decretal-excerpt files
-\paragraph{Components from other CCL text.}
-\label{app:external_abtt}
-ABTT uses no labels, so its mean and components need not come from the training split.
-We fit them instead on another set of CCL files, separate from the testbed and dataset~2: 439 labeled witnesses in 104 directories, from files provided with the CCL materials and organized as decretal excerpts, embedded with the same model settings and pooling filter as the testbed.
-None of these files repeats a testbed witness exactly, and 2 of the 439 reach a character 5-gram Jaccard similarity of 0.5 or more with one.
-We compare two top-$D$ subspaces by the mean squared cosine of their principal angles, which is 1 for the same subspace and about $D/d$ for random ones in $d$ dimensions.
-At all 26 collapsed layers, the first component fit on the decretal excerpts matches the training one (0.886 or more, median 0.998); at 8 of the other 10 raw T5 layers it does not (below 0.5), and for the embedding-trained encoders the median over layers is 0.433 to 0.703.
-The top 3 and top 10 subspaces are only partly shared (0.469 to 0.929), against 0.848 to 0.995 between the training and test splits of the testbed.
-With the decretal fit and $D$ selected on training DirAcc@1, ABTT still restores all 26 collapsed layers (median test AUROC 0.965, against 0.977 with the training fit), but DirAcc@1 falls at 95 of the 100 panel layers (median change over all layers $-3.7$ points, largest fall 12.8).
-Fitting on all 1,705 testbed witnesses without labels matches the training fit (median differences: AUROC $-0.001$, DirAcc@1 $+0.6$ points), but that fit sees the test text.
-Components from other text therefore repair the collapse at some cost to routing, and in these variants the layer, $D$ and threshold are still selected on training labels.
-
-The corrections can also be fit on the decretal excerpts alone and applied to all 1,705 testbed witnesses, so that no testbed text or label enters any fit (Table~\ref{tab:external_fixes}).
-Besides ABTT with fixed $D$, we test three rescalings after subtracting the decretal mean.
-Per-coordinate standardization divides each coordinate by its standard deviation over the decretal vectors.
-Per-component standardization projects onto the top $r$ principal components of the decretal vectors and divides each score by that component's standard deviation, which is whitening to $r$ dimensions; variance scaling divides by the component's variance instead.
-A collapsed layer counts as restored when the pair AUROC over all testbed witness pairs reaches 0.90.
-We call leave-one-out nearest-neighbour accuracy NN@1: each of the 1,160 witnesses with a same-directory partner retrieves its most similar other witness, with no threshold and no \texttt{NEW} option, so it is not comparable with DirAcc@1.
-As a check, this pipeline's uncorrected test AUROC matches the main evaluation within $10^{-6}$ at all 100 panel layers.
-Centering and ABTT with one component restore no collapsed layer, and per-coordinate standardization restores 12.
-ABTT with $D=3$ restores 23, missing mT5-base layers 8 to 10 (0.888 to 0.895).
-Scored on test pairs only, as in Table~\ref{tab:d_ablation}, the same fit restores all 26, as the training fit does.
-$D=10$ restores all 26, as does every per-component rescaling.
-Every correction raises median NN@1 over the 100 panel layers above the uncorrected 0.826.
-The gain is not uniform: centering lowers NN@1 at 59 of the 100 layers, and variance scaling with $r=64$ at 41.
-ABTT with $D=10$ reaches 0.922 and per-component standardization with $r=256$ reaches 0.926; at $D=3$, ABTT fit on the decretal excerpts reaches 0.900, against 0.906 when fit on all testbed witnesses.
-We report fixed settings because choosing the layer and setting by decretal AUROC is unreliable.
-For 30 of the 36 model and correction pairs, that choice falls short of the best testbed AUROC for the correction by a median of 0.018 over those 30.
-
-\begin{table}[t]
-\centering
-\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lcc}
-\toprule
-\textbf{Correction} & \textbf{Restored} & \textbf{NN@1} \\
-\midrule
-None & 0 & 0.826 \\
-Centering & 0 & 0.829 \\
-ABTT, $D=1$ & 0 & 0.859 \\
-ABTT, $D=3$ & 23 & 0.900 \\
-ABTT, $D=10$ & 26 & 0.922 \\
-Coordinate SD & 12 & 0.855 \\
-Component SD, $r=64$ & 26 & 0.858 \\
-Component SD, $r=128$ & 26 & 0.909 \\
-Component SD, $r=256$ & 26 & 0.926 \\
-Component var., $r=64$ & 26 & 0.846 \\
-Component var., $r=128$ & 26 & 0.896 \\
-Component var., $r=256$ & 26 & 0.904 \\
-\midrule
-\multicolumn{3}{l}{\emph{Reference: fit on all 1,705 testbed witnesses}} \\
-ABTT, $D=3$ & 26 & 0.906 \\
-\bottomrule
-\end{tabular}
-\caption{Corrections fit on the 439 decretal-excerpt vectors only, then applied to all 1,705 testbed witnesses. Restored: collapsed layers (of 26) whose pair AUROC over all testbed pairs reaches 0.90. NN@1: median over the 100 panel layers of leave-one-out nearest-neighbour accuracy, not comparable with DirAcc@1. SD: divide by the decretal standard deviation of each coordinate, or of each of the top $r$ decretal principal components; var.: divide by the component's variance. The reference row fits on the scored witnesses without labels.}
-\label{tab:external_fixes}
-\end{table}
 
 \paragraph{Removed and retained subspaces.}
 Table~\ref{tab:e3_subspace_split} ranks passages within the removed and within the retained subspace.
@@ -799,7 +779,7 @@ Table~\ref{tab:finetune_ceiling} gives the three fine-tuning ceilings with the z
 Some routing numbers are means over \emph{five reseedings}: each reseeding keeps the training/test split and redraws, within each directory's test witnesses, which serve as queries and which as references; queries are routed against the reference directories.
 Every model we fine-tuned is reported, on whichever side of its own zero-shot row it lands.
 
-Three encoders are fine-tuned under one recipe, LaTa, Qwen3-0.6B and KaLM-mini. Fine-tuning only the Latin-pretrained model would leave the ceiling confounded with Latin pretraining, so the second model is a multilingual decoder-only encoder with no Latin-specific pretraining, Qwen3-0.6B. The third, KaLM-mini, has the best ABTT cell in the paper (91.7 assignment accuracy; 89.4 DirAcc@1, tied with Qwen3-0.6B), so it tests whether supervision can clear that cell.
+Three encoders are fine-tuned under one recipe: the Latin LaTa, the multilingual Qwen3-0.6B, which keeps the ceiling from being a Latin-pretraining effect, and KaLM-mini, which has the best ABTT cell in the paper (91.7 assignment accuracy; 89.4 DirAcc@1, tied with Qwen3-0.6B).
 
 All three are trained with symmetric InfoNCE over positive pairs and in-batch negatives (no two pairs from one directory in a batch), temperature 0.05, AdamW at learning rate $2\times10^{-5}$ with weight decay 0.01, linear warmup over the first 10 percent of steps then linear decay, gradient clipping at 1.0, 16 pairs per batch, up to 8 epochs with early stopping after 3 epochs without dev improvement, and seed 42. All three are mean-pooled with the same token filter as their zero-shot rows, so the fine-tuned vectors live in the space those rows are measured in; Qwen3-0.6B and KaLM-mini add gradient checkpointing, which recomputes activations rather than storing them and leaves the gradients unchanged.
 
@@ -820,19 +800,13 @@ Every post-hoc analysis (ABTT, whitening, zeroing, bootstrap intervals) ran on C
 \input{tables/finetune_ceiling}
 \endgroup
 
-\paragraph{With ABTT, fine-tuned LaTa routes below every zero-shot ABTT cell in point estimate.}
-It reaches 87.8 assignment accuracy and 85.2 DirAcc@1, against 88.5 to 91.7 and 86.1 to 89.4 for the zero-shot ABTT cells.
-Over five reseedings it ties LaTa's own zero-shot ABTT cell at 87.7 (Section~\ref{sec:routing}).
-ABTT lowers the fine-tuned row's ranking AUROC from 0.984 to 0.970 in point estimate but widens its cosine gap from 0.387 to 0.548 (Table~\ref{tab:finetune_ceiling}).
-
 \paragraph{Lexical reference systems.} The three lexical reference systems are BM25, character 3--5-gram TF-IDF and Levenshtein similarity; Table~\ref{tab:headline_ci} gives all three on both tasks with intervals, and the character n-gram row is the reference quoted in Section~\ref{sec:routing}.
 BM25 uses $k_1=1.5$ and $b=0.75$, with document frequencies, vocabulary and average document length taken from training witnesses only.
 The character TF-IDF vectorizer is also fit on training witnesses only, and normalized Levenshtein similarity has nothing to fit.
 Every score matrix is min-max rescaled using its training block.
 The map is monotone, so AUROC is unchanged, but $\tau$ is fit on a fixed grid after it.
 That matters for BM25, whose $\tau$ would pin at the grid ceiling without rescaling, and is the identity for character TF-IDF, whose training scores already span $[0, 1]$.
-BM25 routes poorly because a raw BM25 score grows with query length, so a witness's maximum score tracks document length as much as relatedness, and the $\tau$ fit on the training split transfers badly.
-Over five reseedings, DirAcc@1 is 68.3 $\pm$ 7.1 for BM25, 91.1 $\pm$ 0.5 for character TF-IDF and 87.2 $\pm$ 0.3 for Levenshtein similarity; the runs are in the code release.
+Reseeded runs of all three are in the code release.
 
 \FloatBarrier
 \section{Dataset 2: Reviewed Witnesses}
@@ -897,7 +871,7 @@ Each table marks the ranking-selected and routing-selected layers, and Table~\re
 Fixing $D$ at ten gives the same AUROC range (0.962 to 0.987 at all 100 panel layers), so the result does not rest on how $D$ is chosen.
 Per-layer values for every other setting are in the code release.
 
-% Appendices H to J are set in one column, which keeps their tables beside their text.
+% The last appendices are set in one column, which keeps their tables beside their text.
 \begingroup
 \renewenvironment{table}[1][t]{\begin{table*}[!htbp]}{\end{table*}}
 \input{tables/selected_layers}
@@ -905,16 +879,6 @@ Per-layer values for every other setting are in the code release.
 \FloatBarrier
 \input{tables/per_layer_t5}
 \input{tables/per_layer_emb}
-
-\FloatBarrier
-\paragraph{Pooling.}
-\label{app:lasttok}
-Decoder-only embedding models often use last-token pooling, so we check that mean pooling, which every main-text result uses, does not handicap them.
-We compare the two poolings under the same ABTT pipeline, training and test split, and ABTT choices.
-Table~\ref{tab:lasttok_comparison} reports, for each model and pooling, the layer chosen on the training split by DirAcc@1, the rule behind the routing cells of Table~\ref{tab:headline}, with test assignment accuracy, DirAcc@1 and cosine gap at that layer.
-Mean pooling routes better for each of the five models in this run, the two decoders included; mT5-base was not part of it.
-
-\input{tables/appendix_lasttok_comparison}
 
 \FloatBarrier
 \section{SIF and Whitening Baselines}
@@ -927,9 +891,8 @@ Per-layer values for every setting in this appendix are in the code release.
 
 \paragraph{Whitening.}
 Full-rank PCA whitening \citep{su2021whitening} keeps every principal component of the 847 training vectors.
-For Qwen3-0.6B (1,024 dimensions) and KaLM-mini (896) it is undefined: with more dimensions than training vectors, the training covariance has a direction of zero variance, which whitening rescales without bound, so their scores change with floating-point details and Table~\ref{tab:whiten_reduced} reports none.
-For the four 768-dimensional encoders it is ill-conditioned (condition numbers $3\times10^{5}$ to $10^{16}$), and it ranks below ABTT at every panel layer.
-It also routes all but at most one test witness to an existing directory, so its assignment accuracy sits at the 62.4 percent class prior.
+For Qwen3-0.6B (1,024 dimensions) and KaLM-mini (896), which have more dimensions than training vectors, it rescales a zero-variance direction without bound, so Table~\ref{tab:whiten_reduced} reports none.
+For the four 768-dimensional encoders it is ill-conditioned (condition numbers $3\times10^{5}$ to $10^{16}$), ranks below ABTT at every panel layer, and routes all but at most one test witness to an existing directory, so its assignment accuracy sits at the 62.4 percent class prior.
 Whitening to a reduced dimension, as \citet{su2021whitening} also do, drops the near-null directions and is the fairer comparison (Table~\ref{tab:whiten_reduced}).
 Fit on training embeddings with $r=128$ or $256$ components, it ranks on par with ABTT.
 At each model's train-selected layer, $r=128$ reaches test AUROC 0.973--0.984, against 0.971--0.987 for ABTT.
@@ -941,23 +904,6 @@ We therefore keep ABTT as the reference correction.
 
 \input{tables/whiten_reduced}
 
-
-\FloatBarrier
-\section{Cluster Geometry}
-\label{app:cluster_geometry}
-
-This appendix shows the effect of ABTT on the whole corpus for the three raw T5-family panel models.
-Figure~\ref{fig:tsne} gives t-SNE \citep{vandermaaten2008tsne} maps for LaTa, PhilTa and mT5-base, each at the layer chosen on the training split by DirAcc@1 under ABTT, the routing ABTT layer of Table~\ref{tab:selected_layers}.
-The maps draw all 1,705 witnesses, color the same six largest directories, and compare baseline mean pooling with ABTT alone at $D=10$.
-ABTT draws the witnesses of each colored directory into tighter groups than baseline mean pooling does.
-The maps are two-dimensional, so we read them as illustrations and compute no statistic on them.
-
-\begin{figure*}[p]
-\centering
-\includegraphics[width=\textwidth]{fig_tsne_main.pdf}
-\caption{t-SNE maps of all 1,705 witnesses for LaTa, PhilTa and mT5-base at the train-selected routing ABTT layer (L; Table~\ref{tab:selected_layers}), under baseline mean pooling and ABTT alone ($D=10$, fit on training embeddings). Mid gray: other non-singleton directories; light gray: singletons. ABTT draws each colored directory into a tighter group.}
-\label{fig:tsne}
-\end{figure*}
 
 \FloatBarrier
 \end{document}
