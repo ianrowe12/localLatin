@@ -86,7 +86,8 @@ The Carolingian Canon Law project \citep[CCL;][]{firey2009ccl} keys each transcr
 Latin also offers T5 and encoder-only models from the same authors and pretraining corpora.
 Our testbed holds 1,705 \emph{witnesses}, manuscript copies of 840 sources.
 We evaluate two tasks: \emph{ranking} pairs of witnesses by cosine, scored by AUROC, and \emph{routing} each witness to its source or to ``new''.
-Because witnesses copy their source's wording, a character n-gram reference ranks pairs at 0.987 AUROC, so a retrieval failure points to the representation.
+Witnesses copy their source's wording, so a character n-gram reference ranks pairs at 0.987 AUROC.
+A layer that ranks them poorly is failing an easy task.
 
 Three raw T5 encoders, trained with no embedding objective, fail at mid-depth (Figure~\ref{fig:depth}).
 In LaTa, PhilTa and mT5-base \citep{xue2021mt5}, 26 of 36 layers rank same-source pairs at AUROC 0.50 to 0.66, where 0.50 is chance.
@@ -98,12 +99,14 @@ The share of variance on the first principal component (top-PC share) is high at
 The signal is masked, not missing.
 All-but-the-Top \citep[ABTT;][]{mu2018allbutthetop}, a linear projection fit on the training split, removes the mean and the top principal components from every embedding, with no parameter update.
 It brings all 100 panel layers to AUROC 0.962 to 0.987, the 26 collapsed layers included.
-Because the projection sees no test label, the ranking it recovers is already present in each collapsed layer.
+The projection only removes directions and sees no test label, so the ranking it reveals was already in each collapsed layer.
 
 Among the six raw T5-family encoders we test, the collapse tracks the T5 v1.1 layout: a gated-GELU feed-forward block \citep{shazeer2020glu} and untied input and output embeddings \citep{t5v11release}.
 LaBERTa and PhilBERTa, encoder-only siblings of LaTa and PhilTa, never fall below 0.826 and 0.883.
 T5-v1.1-base collapses on the same Latin text (lowest AUROC 0.489), while the original T5-base \citep{raffel2020t5} never falls below 0.816.
-T5-base also saw supervised tasks in pretraining, so we add T5-efficient-base \citep{tay2022scale}, with T5-base's layout but pretrained on C4 alone, without dropout and on about 30 times fewer tokens; it does not collapse either.
+T5-base also saw supervised tasks in pretraining.
+We therefore add T5-efficient-base \citep{tay2022scale}, which has T5-base's layout but was pretrained on C4 alone, without dropout and on about 30 times fewer tokens.
+It does not collapse either.
 Of the six raw T5-family encoders we test, the four that collapse all have this layout.
 
 Inside the collapsed layers, about three directions mask the signal.
@@ -182,7 +185,8 @@ We compare SIF frequency weighting \citep{arora2017sif} and reduced-rank whiteni
 \paragraph{Held-out dataset 2.}
 \label{sec:dataset2}
 % TODO(reviewers): description and credit pending
-For each dataset-2 witness, reviewers working with the CCL project saw the ten testbed directories an encoder ranked highest, for most witnesses mT5-base (the \emph{label source}), and picked the one that shares its source or answered that none did, optionally typing the source's key.
+For each dataset-2 witness, reviewers working with the CCL project saw the ten testbed directories that an encoder ranked highest, for most witnesses mT5-base, the \emph{label source}.
+They picked the directory that shares the witness's source, or answered that none did and could type the source's key.
 We score the witnesses with one agreed key.
 ``None of the ten'' does not mean that the testbed lacks the source, so it is not scored as new.
 Each witness is ranked against all 840 directories, with no \texttt{NEW} option or threshold, and we report acc@1 of the agreed directory and its mean reciprocal rank (MRR).
@@ -295,7 +299,8 @@ Yet after zeroing them, its remainder still holds a median 72\% of the remaining
 Zeroing far more coordinates does restore LaTa and PhilTa.
 Ranked by variance, recovery starts at 50 coordinates, and their 19 collapsed layers all recover by 300 (by 400 under the mean-absolute-value ranking of Figure~\ref{fig:localize}a).
 No mT5-base layer recovers even at 400.
-The dominant direction loads mostly on a few coordinates but acts beyond them, which extends the outlier-dimension account.
+The dominant direction sits mostly on a few coordinates, but what remains of it after zeroing them still keeps the layer collapsed.
+Outlier coordinates alone therefore do not explain the collapse.
 
 \paragraph{Removing three directions restores every collapsed layer.}
 ABTT removes whole directions instead of coordinates, so we vary the number $D$ of principal components it removes (Figure~\ref{fig:localize}b).
@@ -309,14 +314,17 @@ The ten removed components rank at 0.489, the next ten at 0.919, and the retaine
 At these layers the signal lies outside the removed directions.
 
 \paragraph{In LaTa, three token types feed the removed directions.}
-A pooled vector is the mean of its token vectors, so a few token types with large values along the removed directions could dominate a witness's scores on those directions.
+A pooled vector is the mean of its token vectors.
+If a few token types have large values along the removed directions, they could dominate each witness's position along those directions.
 We rank token types by their share of the variance of training-witness scores on the top three components, then pool without the top $m$ types, for $m$ up to 100.
 We ask whether some $m$ restores the collapsed layers.
 In LaTa, $m=3$ does.
 Pooling without the comma, the period and \texttt{</s>} drops 11\% of the test tokens and restores all 10 collapsed layers (median 0.919).
 Random token types of the same training share leave the median at 0.500.
 The tokens are carriers, not a cause, since LaBERTa also pools commas, periods and \texttt{</s>} and does not collapse (Section~\ref{sec:models}).
-PhilTa needs more types: dropping its top 30, about a third of its tokens, restores all 9 of its collapsed layers on test passages (settings chosen per layer on training AUROC restore every collapsed layer of both models, medians 0.926 and 0.928).
+PhilTa needs more types.
+Dropping its top 30, about a third of its tokens, restores all 9 of its collapsed layers.
+Choosing the token ranking and $m$ per layer on training AUROC also restores every collapsed layer of both models (test medians 0.926 for LaTa and 0.928 for PhilTa).
 
 \paragraph{In mT5-base, dropping up to its top 100 token types restores no collapsed layer.}
 Dropping up to 100 token types, ranked the same way, restores none of its 7 collapsed layers, the best reaching 0.748.
@@ -330,7 +338,7 @@ At their train-selected layers after ABTT, the six frozen encoders route about e
 On held-out dataset~2 post-processing again helps, and again no encoder beats the reference.
 
 Of the 858 test witnesses, 535 have a same-source partner in test (\emph{existing}) and 323 do not (\emph{new}).
-Each test directory scores a witness by the highest cosine between the witness and any other member.
+Each test witness is routed against all other test witnesses, and a directory scores it by its highest cosine with any other member.
 A pseudo-directory \texttt{NEW} scores a fixed threshold $\tau$, chosen to maximize training F1 at separating same-source from different-source pairs.
 The witness goes to the highest-scoring directory.
 DirAcc@1 counts a decision as correct if it names the labeled directory, or \texttt{NEW} for a new witness.
@@ -350,7 +358,8 @@ Every encoder's routing gain has a bootstrap interval excluding zero, from 3.5 p
 \paragraph{For the embedding-trained encoders, the routing gain does not depend on the threshold.}
 LaBSE, Qwen3-0.6B and KaLM-mini already rank well without correction (AUROC 0.956 to 0.972), so their routing gain cannot come from a ranking repair.
 ABTT still raises their DirAcc@1 by 7.0, 9.1 and 3.5 points.
-Because the gain could come from a better-placed threshold $\tau$, we also score the existing-versus-new decision without one, as the AUROC of each test witness's best-match cosine, existing against new.
+The gain could come from a better-placed threshold $\tau$.
+We therefore also score the existing-versus-new decision without a threshold, as the AUROC of each test witness's best-match cosine for existing against new witnesses.
 ABTT raises it by 0.037 for LaBSE, 0.055 for Qwen3-0.6B and 0.027 for KaLM-mini, and every paired interval excludes zero (Appendix~\ref{app:routing_no_threshold}; per-cell values in Table~\ref{tab:pq_routing}).
 ABTT's gain in assignment accuracy also holds at each setting's best test threshold and under a finer threshold grid (Appendix~\ref{app:ci_pq}).
 For these three encoders, centering alone ($D=0$) scores 12 to 26 points lower in assignment accuracy than ABTT at the same layer (Table~\ref{tab:headline_ci_diffs}).
@@ -365,9 +374,11 @@ Our claims thus concern where the signal sits in the encoders and what masks it.
 \paragraph{Fine-tuning Qwen3-0.6B and KaLM-mini adds about two routing points over the projection.}
 As a supervised reference, we fine-tune LaTa, Qwen3-0.6B and KaLM-mini contrastively on 499 training pairs (Appendix~\ref{app:reference_systems}).
 For routing, fine-tuning plus ABTT beats zero-shot ABTT by 1.8 points for Qwen3-0.6B (92.3 against 90.5) and by 2.1 for KaLM-mini (93.0 against 90.9); on LaTa the two tie at 87.7.
-These are means over five reseedings, each a new random draw of which test witnesses are queries and which are the references they are routed against (Table~\ref{tab:finetune_ceiling}).
+These are means over five reseedings.
+Each reseeding redraws which test witnesses are queries and which serve as the references they are routed against (Table~\ref{tab:finetune_ceiling}).
 In the single-split cells of Table~\ref{tab:headline} the gains are 2.0 and 3.1 points (only KaLM-mini's interval excludes zero), and LaTa falls 0.9.
-These references are flattered: 206 of the 535 existing test witnesses (38.5\%) sit in a directory that supplied a training pair.
+These fine-tuned results are optimistic.
+206 of the 535 existing test witnesses (38.5\%) belong to a directory that also supplied a training pair.
 Fine-tuned Qwen3-0.6B and KaLM-mini rank above the n-gram reference in point estimate (0.996 and 0.997 AUROC).
 After fine-tuning, ABTT no longer helps ranking: AUROC falls slightly in point estimate in all three models (by 0.002 to 0.014; every interval includes zero), in line with \citet{rajaee2021finetuning}.
 
@@ -377,7 +388,7 @@ After fine-tuning, ABTT no longer helps ranking: AUROC falls slightly in point e
 On dataset~2 (Section~\ref{sec:dataset2}; Table~\ref{tab:dataset2_headline}), acc@1 ranks the 840 directories with no \texttt{NEW} option, so it is not comparable with DirAcc@1.
 The train-best post-processing raises acc@1 by 5 to 10 points for LaTa, PhilTa, LaBSE, Qwen3-0.6B and KaLM-mini, and by 30 for mT5-base, each paired interval excluding zero (Table~\ref{tab:dataset2_headline_ci_diffs}).
 Qwen3-8B, whose train-best method pools the last token, gains nothing.
-ABTT on mean pooling raises acc@1 over Base for all seven encoders, by 3.6 to 8.6 points and by 31.3 for mT5-base, Qwen3-8B included (4.2), each paired interval excluding zero.
+ABTT on mean pooling raises acc@1 over Base for all seven encoders, by 3.6 to 8.6 points, Qwen3-8B included (4.2), and by 31.3 for mT5-base, each paired interval excluding zero.
 The character n-gram reference reaches 95.5 acc@1, and no encoder setting beats it.
 With their train-best methods, PhilTa is 0.3 points above it and LaTa 1.4 below, both intervals including zero; the other five fall below it with intervals excluding zero.
 With ABTT, three encoders tie it and four fall below it.
@@ -399,8 +410,10 @@ Choosing among layers still needs a train-only task signal, such as training AUR
 Why models with the T5 v1.1 layout collapse remains open.
 Gated feed-forward blocks are reported to amplify outlier activations in decoder language models \citep{fishman2025fp8,yang2025activationspikes}, but the original T5 also carries large outliers \citep{zhao2025outlier}.
 Our localization names carriers in LaTa but no cause.
-Concurrently, \citet{mikkelsen2026clinical} reports a mid-depth retrieval trough on clinical text; retrieval-trained encoders recover in the last layers, and encoders without a retrieval objective recover only partly.
-In our models, by contrast, neither the embedding-trained encoders nor the encoder-only siblings collapse, and it tests no T5 model.
+Concurrently, \citet{mikkelsen2026clinical} report a mid-depth retrieval trough on clinical text.
+There, retrieval-trained encoders recover in the last layers and encoders without a retrieval objective recover only partly.
+In our models neither the embedding-trained encoders nor the encoder-only siblings collapse.
+That study tests no T5 model.
 
 For the editor of a text collection, ABTT makes the choice among these six encoders matter little (Section~\ref{sec:routing}).
 The existing-versus-new decision is still wrong for about one test witness in ten (assignment accuracy 88.5 to 91.7; Table~\ref{tab:headline_ci}).
@@ -437,7 +450,7 @@ Collation needs at least two witnesses of a key, and 545 of the 840 directories 
 
 Dataset~2 has its own bias.
 A witness usually receives a key only if a reviewer found its source among the ten directories an encoder ranked highest, for most witnesses mT5-base.
-Reviewers could also type a key the list lacked, and the project director can record a final answer, but in the snapshot all 662 agreed keys were picked from a list.
+Reviewers could also type a key the list lacked, and the project director can record a final answer, but in the review snapshot we score (1 December 2026; Appendix~\ref{app:dataset2}) all 662 agreed keys were picked from a list.
 The scored witnesses therefore favor those that mT5-base already places, and they cannot show how often an encoder misses a source that no list contained.
 Witnesses answered with ``none of the ten'' have no known directory; we do not score them, and we do not read them as new sources.
 
@@ -479,7 +492,7 @@ This appendix records where the testbed text comes from and how our files were d
 This appendix gives the setup details that Section~\ref{sec:testbed} leaves out.
 
 \paragraph{Split.}
-Singleton directories (545 of 840) are divided file by file between the two splits.
+Each of the 545 singleton directories (of 840) goes to one split, and the singletons are divided between the two splits.
 Doubletons go whole to one side.
 Larger directories are divided internally, so that every size class yields training positives.
 Pairs form only within a split.
@@ -633,7 +646,9 @@ They differ in feed-forward block (ReLU with inner width 3072, against gated GEL
 T5-base was pretrained on C4 mixed with supervised tasks, with dropout \citep{raffel2020t5}; T5-v1.1-base on C4 alone, without dropout by its release notes \citep{t5v11release} (its released configuration sets 0.1), but dropout cannot be the difference, since PhilTa was also pretrained with it \citep{riemenschneider2023lata}.
 T5-base shows a weak form of the same depth profile: its top-PC share rises to 0.545 and its effective rank falls to 14.85 at layer 8, while its AUROC stays between 0.816 and 0.864.
 T5-v1.1-base recovers only partly at its last layer, to 0.772.
-T5-efficient-base \citep{tay2022scale} has T5-base's ReLU feed-forward with inner width 3072, tied embeddings, vocabulary, depth and width, and T5-v1.1-base's C4-only pretraining data; it was pretrained without dropout and on a much shorter run: 524,288 steps of 65,536 tokens, about 1/30 of the tokens of either, by the released training configurations.
+T5-efficient-base \citep{tay2022scale} shares T5-base's ReLU feed-forward (inner width 3072), tied embeddings, vocabulary, depth and width.
+It shares T5-v1.1-base's C4-only pretraining data.
+By its released training configuration it was pretrained without dropout for 524,288 steps of 65,536 tokens, about 1/30 of the tokens of either model.
 It ranks below T5-base at every layer, by 0.016 to 0.080 (Table~\ref{tab:d2_controls_abtt}), and its layer 11 has effective rank 8.1, a mild form of the low-rank profile.
 Its mean pairwise cosine is 0.97 to 0.99 at layers 1 to 11 and 0.89 at layer 12 (Table~\ref{tab:all_models}), so a high mean cosine also flags a model that does not collapse.
 
@@ -721,7 +736,7 @@ The selection grid stops at $D=10$; extending it to $D=50$ changes test AUROC by
 
 \paragraph{Removed and retained subspaces.}
 Table~\ref{tab:e3_subspace_split} ranks passages within the removed and within the retained subspace.
-At the collapsed layers the removed subspace holds a median 99\% of the centered variance of vectors that already rank at chance, so its chance-level ranking there is close to a tautology.
+At the collapsed layers the removed subspace holds a median 99\% of the centered variance, and the full vectors already rank at chance, so the removed subspace is bound to rank at chance as well.
 The next ten components alone rank at a median 0.919 at those layers, a dimension-matched control (Table~\ref{tab:e3_subspace_split}).
 The healthy layers are more informative.
 At the 74 healthy panel layers the removed subspace still ranks at 0.736 to 0.937, so ABTT discards some signal.
@@ -776,7 +791,9 @@ We report this drop in hubness as an observation and do not test it as a cause.
 Table~\ref{tab:headline} carries four reference rows below the six encoders: one supervised fine-tuning ceiling for each of the three fine-tuned models, and the character 3--5-gram TF-IDF reference.
 This appendix describes them.
 Table~\ref{tab:finetune_ceiling} gives the three fine-tuning ceilings with the zero-shot rows they are compared against.
-Some routing numbers are means over \emph{five reseedings}: each reseeding keeps the training/test split and redraws, within each directory's test witnesses, which serve as queries and which as references; queries are routed against the reference directories.
+Some routing numbers are means over \emph{five reseedings}.
+Each reseeding keeps the training/test split.
+Within each directory's test witnesses, it redraws which witnesses are queries and which are references, and routes the queries against the reference directories.
 Every model we fine-tuned is reported, on whichever side of its own zero-shot row it lands.
 
 Three encoders are fine-tuned under one recipe: the Latin LaTa, the multilingual Qwen3-0.6B, which keeps the ceiling from being a Latin-pretraining effect, and KaLM-mini, which has the best ABTT cell in the paper (91.7 assignment accuracy; 89.4 DirAcc@1, tied with Qwen3-0.6B).
