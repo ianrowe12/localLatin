@@ -102,7 +102,7 @@ The projection only removes directions and sees no test label, so the ranking it
 Among the six raw T5-family encoders we test, the collapse tracks the T5 v1.1 layout: a gated-GELU feed-forward block \citep{shazeer2020glu} and untied input and output embeddings \citep{t5v11release}.
 T5-v1.1-base collapses on the same Latin text (lowest AUROC 0.489).
 LaBERTa and PhilBERTa, encoder-only siblings of LaTa and PhilTa, do not, and neither does the original T5-base \citep{raffel2020t5}.
-T5-efficient-base \citep{tay2022scale}, with T5-base's layout but without its supervised pretraining tasks, does not collapse either.
+T5-efficient-base \citep{tay2022scale}, with T5-base's layout but no supervised tasks and about 30 times fewer pretraining tokens, does not collapse either.
 
 Inside the collapsed layers, about three directions mask the signal.
 Removing three principal components brings all 26 layers to AUROC 0.914 or above, and mT5-base keeps improving up to ten.
@@ -377,7 +377,7 @@ Why models with the T5 v1.1 layout collapse remains open.
 Gated feed-forward blocks are reported to amplify outlier activations in decoder language models \citep{fishman2025fp8,yang2025activationspikes}, but the original T5 also carries large outliers \citep{zhao2025outlier}.
 Our localization names carriers in LaTa but no cause.
 Concurrently, \citet{mikkelsen2026clinical} report a mid-depth retrieval trough on clinical text, from which retrieval-trained encoders recover in the last layers and other encoders only partly.
-That study tests no T5 model, and in our models neither the embedding-trained encoders nor the encoder-only siblings collapse.
+That study tests no T5 model; in our models, by contrast, neither the embedding-trained encoders nor the encoder-only siblings collapse.
 
 For the editor of a text collection, ABTT makes the choice among these six encoders matter little (Section~\ref{sec:routing}).
 The existing-versus-new decision is still wrong for about one test witness in ten (assignment accuracy 88.5 to 91.7; Table~\ref{tab:headline_ci}).
