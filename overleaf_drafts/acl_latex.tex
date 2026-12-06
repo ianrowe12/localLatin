@@ -65,7 +65,7 @@ We test this practice on medieval Latin canon law, where a scholarly edition lab
 In the raw T5 encoders LaTa, PhilTa and mT5-base, 26 of 36 layers rank same-source pairs at AUROC 0.50 to 0.66, although their first and last layers retrieve well.
 Mean pairwise cosine takes similar values at collapsed and healthy layers, while the share of variance on the first principal component is high at every collapsed layer.
 A projection fit on the training split brings all 100 layers of our six-encoder panel to AUROC 0.962--0.987, so the collapse masks the signal without removing it.
-Four of the six raw T5-family encoders we test collapse, these three and T5-v1.1-base, and all four share the T5 v1.1 layout.
+T5-v1.1-base collapses too, and all four collapsing encoders share the T5 v1.1 layout.
 Encoder-only siblings pretrained on the same corpora do not collapse, and neither do two checkpoints with the original T5 layout.
 Removing about three principal directions restores every collapsed layer, while zeroing the ten largest coordinates restores none.
 After the projection the six encoders route witnesses to their source or to ``new'' about equally well, but no frozen encoder at its train-selected layer beats a character n-gram reference.
@@ -93,7 +93,7 @@ Three raw T5 encoders with no embedding objective, LaTa, PhilTa and mT5-base \ci
 Their first and last layers still retrieve.
 Three embedding-trained encoders, which complete our six-model panel, never collapse.
 The usual check, mean pairwise cosine, is low at some healthy layers and high at some collapsed ones.
-The share of variance on the first principal component (top-PC share) is at least 0.76 at every collapsed layer, but also at a few healthy ones.
+The share of variance on the first principal component (top-PC share) is at least 0.76 at every collapsed layer of the pretrained models, but also at a few healthy ones.
 
 All-but-the-Top \citep[ABTT;][]{mu2018allbutthetop}, a linear projection fit on the training split, removes the mean and the top principal components from every embedding, with no parameter update.
 It brings all 100 panel layers to AUROC 0.962 to 0.987, the 26 collapsed layers included.
@@ -455,8 +455,8 @@ This appendix records where the testbed text comes from and how our files were d
 This appendix gives the setup details that Section~\ref{sec:testbed} leaves out.
 
 \paragraph{Split.}
-Each of the 545 singleton directories (of 840) goes to one split, and the singletons are divided between the two splits.
-Doubletons go whole to one side.
+A singleton directory (545 of 840) has one witness and no pair, so it goes whole to one split; the singletons are spread over both.
+Doubletons also go whole to one side.
 Larger directories are divided internally, so that every size class yields training positives.
 Pairs form only within a split.
 
@@ -492,7 +492,7 @@ Here we fit them, and three rescalings, on another set of CCL files, separate fr
 None of these files repeats a testbed witness exactly, and 2 of the 439 reach a character 5-gram Jaccard similarity of 0.5 or more with one.
 We use the decretal fit in two ways.
 In the first, it replaces only the training fit: the layer, $D$ and threshold are still selected on training labels, and scores are on the test split.
-In the second, no testbed text or label enters any fit or setting, and scores are over all 1,705 testbed witnesses.
+In the second, no testbed text or label enters any fit or setting, and scores are over all 1,705 testbed witnesses; the table's last row, fit on the testbed itself, is a reference only.
 
 \paragraph{Decretal fit, settings from training labels.}
 To compare two top-$D$ subspaces we average the squared cosines of their principal angles.
@@ -517,7 +517,7 @@ Every correction raises median NN@1 over the 100 panel layers above the uncorrec
 The gain is not uniform: centering lowers NN@1 at 59 of the 100 layers, and variance scaling with $r=64$ at 41.
 ABTT with $D=10$ reaches 0.922 and per-component standardization with $r=256$ reaches 0.926; at $D=3$, ABTT fit on the decretal excerpts reaches 0.900, against 0.906 when fit on all testbed witnesses.
 We report fixed settings because choosing the layer and setting by decretal AUROC is unreliable.
-Across the six panel models and six corrections, no correction included (36 combinations), that choice lands below the best testbed AUROC for the correction in 30 cases, by a median of 0.018.
+Across the six panel models and the six corrections other than none (36 combinations), that choice lands below the best testbed AUROC for the correction in 30 cases, by a median of 0.018.
 
 \begin{table}[t]
 \centering
@@ -702,7 +702,6 @@ The selection grid stops at $D=10$; extending it to $D=50$ changes test AUROC by
 Table~\ref{tab:e3_subspace_split} ranks passages within the removed and within the retained subspace.
 At the collapsed layers the removed subspace holds a median 99\% of the centered variance, and the full vectors already rank at chance, so the removed subspace is bound to rank at chance as well.
 The next ten components alone rank at a median 0.919 at those layers, a dimension-matched control (Table~\ref{tab:e3_subspace_split}).
-The healthy layers are the real test.
 At the 74 healthy panel layers the removed subspace still ranks at 0.736 to 0.937, so ABTT discards some signal.
 Still, at all 36 layers of the three pretrained T5 encoders, the removed directions rank below the next $D$ components.
 At LaTa's last layer, contrastive fine-tuning moves the top ten directions from below the next ten (0.868 against 0.907) to above them (0.953 against 0.900), consistent with \citet{rajaee2021finetuning}.
