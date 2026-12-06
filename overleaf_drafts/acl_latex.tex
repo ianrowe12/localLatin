@@ -142,12 +142,13 @@ Its labels are expert-assigned by the project and checked by collation in its pa
 \emph{Dataset~2} holds 2,238 further witnesses with no source key; reviewers matched some of them to testbed directories (\emph{Held-out dataset~2}, below).
 It is never pooled with the testbed and selects nothing.
 
-\paragraph{Split and train-only rule.}
+\paragraph{Split.}
 \label{sec:setup}
-\label{sec:layers}
 We split the witnesses into 847 training and 858 test witnesses, with 565 and 596 same-source pairs; pairs form only within a split (Appendix~\ref{app:testbed_details}).
-The layer, routing threshold and ABTT are chosen or fit on the training split.
+Labels choose the layer, the routing threshold, the number of removed components, the post-processing method on dataset~2 and the fine-tuning pairs, so all of these come from the training split.
 The test split selects nothing.
+ABTT's mean and components need no labels and could come from other text.
+Fit on other CCL text, they restore every collapsed layer when enough components are removed but route less accurately (Appendix~\ref{app:external_abtt}), so we fit them on the training split too.
 
 \paragraph{Tasks and metrics.}
 \label{sec:tasks}
@@ -430,7 +431,7 @@ The task is lexically solvable by design, and a character n-gram reference ties 
 The fine-tuning test is small (499 pairs, at most eight epochs), and its references are flattered by directory overlap with the training pairs (Section~\ref{sec:routing}).
 Our intervals resample test directories with the layer, threshold and ABTT fit held fixed; they cover test sampling and not the choice of split.
 ABTT needs enough text to estimate principal components, so smaller archives need separate study.
-Components fit on other CCL text restore every collapsed layer but route less accurately than components fit on the training split (Appendix~\ref{app:external_abtt}).
+Components fit on other CCL text restore every collapsed layer when enough of them are removed ($D=10$, or $D$ chosen on training labels), but route less accurately than components fit on the training split (Appendix~\ref{app:external_abtt}).
 
 The labels are expert-assigned, but by one project.
 Its director or supervised graduate students assigned the keys, and verification is by collation in the project's parallel display, not by independent double annotation.
