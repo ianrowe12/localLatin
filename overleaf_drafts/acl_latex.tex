@@ -792,85 +792,97 @@ Re-selecting layer and $D$ as well changes 42 (fine grid) and 44 (exact threshol
 \section{Reference Systems}
 \label{app:reference_systems}
 
-Table~\ref{tab:headline} carries four reference rows below the six encoders: one supervised fine-tuning ceiling for each of the three fine-tuned models, and the character 3--5-gram TF-IDF reference.
-This appendix describes them.
-Table~\ref{tab:finetune_ceiling} gives the three fine-tuning ceilings with the zero-shot rows they are compared against.
-Some routing numbers are means over \emph{five reseedings}.
-Each reseeding keeps the training/test split.
-Within each directory's test witnesses, it redraws which witnesses are queries and which are references, and routes the queries against the reference directories.
-Every model we fine-tuned is reported, on whichever side of its own zero-shot row it lands.
+Below the six encoders, Table~\ref{tab:headline} adds four reference rows, one supervised fine-tuning ceiling for each of three models plus the character n-gram reference (TF-IDF over character n-grams of length 3 to 5).
+This appendix describes all four.
+Table~\ref{tab:finetune_ceiling} pairs the three fine-tuning ceilings with their zero-shot (unfine-tuned) rows.
+Some routing scores average over \emph{five reseedings}.
+Each reseeding keeps the training/test split, redraws which test witnesses in each directory act as queries and which act as references, and routes the queries against the reference directories.
+We report every model we fine-tuned, whether it beats or trails its zero-shot row.
 
-Three encoders are fine-tuned under one recipe: the Latin LaTa, the multilingual Qwen3-0.6B, which keeps the ceiling from being a Latin-pretraining effect, and KaLM-mini, which has the best ABTT cell in the paper (91.7 assignment accuracy; 89.4 DirAcc@1, tied with Qwen3-0.6B).
+We fine-tune three encoders with one shared recipe.
+These are the Latin LaTa, the multilingual Qwen3-0.6B (so the ceiling does not reflect Latin pretraining alone), and KaLM-mini, which has the best zero-shot ABTT routing scores in the headline results (91.7 assignment accuracy; 89.4 DirAcc@1, tied with Qwen3-0.6B).
 
-All three are trained with symmetric InfoNCE over positive pairs and in-batch negatives (no two pairs from one directory in a batch), temperature 0.05, AdamW at learning rate $2\times10^{-5}$ with weight decay 0.01, linear warmup over the first 10 percent of steps then linear decay, gradient clipping at 1.0, 16 pairs per batch, up to 8 epochs with early stopping after 3 epochs without dev improvement, and seed 42. All three are mean-pooled with the same token filter as their zero-shot rows, so the fine-tuned vectors live in the space those rows are measured in; Qwen3-0.6B and KaLM-mini add gradient checkpointing, which recomputes activations rather than storing them and leaves the gradients unchanged.
+All three train with symmetric InfoNCE, a contrastive loss that pulls same-source pairs together and pushes them away from other witnesses in the batch (no two pairs from one directory per batch), at temperature 0.05.
+We use AdamW with learning rate $2\times10^{-5}$ and weight decay 0.01, linear warmup over the first 10 percent of steps then linear decay, and gradient clipping at 1.0.
+Training runs with 16 pairs per batch, seed 42, and up to 8 epochs, stopping early after 3 epochs without validation (dev) improvement.
+Each model mean-pools tokens with the same token filter as its zero-shot row, keeping the vectors in the same space.
+Qwen3-0.6B and KaLM-mini add gradient checkpointing, recomputing activations instead of storing them while leaving gradients unchanged.
 
-The dev slice holds out 28 of the 190 train directories with at least two files (71 files), the same for every model, so each model trains on 499 of the 565 positive train pairs.
-The checkpoint is chosen by dev DirAcc@1, with dev AUROC as the tie-break.
-Differences of one dev file or less count as ties, since one file is the resolution of a 71-file pool; GPU non-determinism alone flipped one such file between two otherwise identical Qwen3-0.6B runs.
-LaTa selects epoch 7, and its ABTT sweep selects $D=10$, the top of the grid, at every layer.
-Qwen3-0.6B selects epoch 3 of 6 run, with $D=2$ at its routing layer; KaLM-mini selects epoch 1 of 4 run, with the top of the grid at its routing layer.
+The dev set holds out 28 of the 190 training directories with at least two witnesses (71 witnesses), the same for every model, leaving 499 of the 565 positive training pairs.
+We pick the checkpoint by dev DirAcc@1 and break ties with dev AUROC.
+Differences of one dev witness or less count as ties, since one witness is the smallest step in a 71-witness set.
+Variation between two otherwise identical GPU runs of Qwen3-0.6B flipped one dev witness.
+LaTa selects epoch 7, and its ABTT sweep picks $D=10$ (the top of the grid) at every layer.
+Qwen3-0.6B runs 6 epochs and selects epoch 3 ($D=2$ at its routing layer), while KaLM-mini runs 4 epochs and selects epoch 1 (top of the grid at its routing layer).
 Training loss reaches $4\times10^{-5}$ on Qwen3-0.6B and $3\times10^{-5}$ on KaLM-mini, so the 499 pairs are memorized and each row is a ceiling at this training budget.
 
 \paragraph{Compute.}
-Most hidden-state extraction and all fine-tuning ran on a single NVIDIA A100 GPU; the control-model extraction and the token audit ran on a single NVIDIA A40, and T5-efficient-base, with a re-extraction of the four controls for Table~\ref{tab:d2_controls_abtt}, on CPU.
+Most hidden-state extraction and all fine-tuning ran on one NVIDIA A100 GPU, while control-model extraction and the token audit ran on one NVIDIA A40.
+T5-efficient-base and a re-extraction of the four controls for Table~\ref{tab:d2_controls_abtt} ran on CPU.
 The whole project, exploratory runs included, used about 160 GPU-hours and under 200 CPU core-hours.
-Every post-hoc analysis (ABTT, whitening, zeroing, bootstrap intervals) ran on CPU from cached vectors.
+Every analysis after extraction (ABTT, whitening, zeroing, and bootstrap intervals) ran on CPU from cached vectors.
 
 \begingroup
 \renewenvironment{table}[1][t]{\begin{table*}[#1]}{\end{table*}}
 \input{tables/finetune_ceiling}
 \endgroup
 
-\paragraph{Lexical reference systems.} The three lexical reference systems are BM25, character 3--5-gram TF-IDF and Levenshtein similarity; Table~\ref{tab:headline_ci} gives all three on both tasks with intervals, and the character n-gram row is the reference quoted in Section~\ref{sec:routing}.
-BM25 uses $k_1=1.5$ and $b=0.75$, with document frequencies, vocabulary and average document length taken from training witnesses only.
-The character TF-IDF vectorizer is also fit on training witnesses only, and normalized Levenshtein similarity has nothing to fit.
-Every score matrix is min-max rescaled using its training block.
-The map is monotone, so AUROC is unchanged, but $\tau$ is fit on a fixed grid after it.
-That matters for BM25, whose $\tau$ would pin at the grid ceiling without rescaling, and is the identity for character TF-IDF, whose training scores already span $[0, 1]$.
+\paragraph{Lexical reference systems.}
+The three lexical (surface-text) baselines are BM25 (a word-matching score), TF-IDF over character n-grams of length 3 to 5, and normalized Levenshtein similarity (edit-distance similarity).
+Table~\ref{tab:headline_ci} gives all three on both tasks with intervals, and Section~\ref{sec:routing} quotes the character n-gram row.
+BM25 uses $k_1=1.5$ and $b=0.75$, with vocabulary, document frequencies, and average document length from training witnesses only.
+Character TF-IDF is also fit on training witnesses only, while normalized Levenshtein similarity has no parameters to fit.
+We linearly rescale each score matrix using the minimum and maximum scores between distinct training witnesses, mapping that range to $[0, 1]$.
+Pair ordering and AUROC stay unchanged, while the routing threshold $\tau$ is fit on a fixed $[0, 1]$ grid afterward.
+Without rescaling, BM25 scores exceed 1 and $\tau$ hits the top of the grid.
+Character TF-IDF training scores already span $[0, 1]$, so rescaling changes nothing.
 Reseeded runs of all three are in the code release.
 
 \FloatBarrier
 \section{Dataset 2: Reviewed Witnesses}
 \label{app:dataset2}
 
-This appendix gives the details of dataset~2 that Sections~\ref{sec:dataset2} and~\ref{sec:routing} leave out.
+This appendix gives the details of dataset~2 omitted from Sections~\ref{sec:dataset2} and~\ref{sec:routing}.
 
 \paragraph{Review.}
 % TODO(reviewers): description and credit pending
 Reviewers working with the CCL project judged the 2,238 witnesses in our review tool, which showed each witness beside the ten testbed directories an encoder ranked highest.
-A reviewer picked the directory that shares the witness's source or answered that none of the ten did, and with that answer could type the source's key.
+A reviewer picked the directory sharing the witness's source.
+If none of the ten matched, the reviewer could say so and optionally type the source's key.
 The project director can also record a final answer that settles a witness.
-Dataset~2 is the review snapshot of 1 December 2026.
-In it no agreed key was typed or set by a final answer: all 662 were picked from a list.
-In the snapshot, 2,237 witnesses are reviewed: 662 have one agreed key, 66 have conflicting keys and 1,509 have no key.
-Most lists came from mT5-base, with SIF+ABTT at the layer deployed in the tool: 603 of the 662 agreed witnesses were judged on its lists alone, and the other 59 on lists from another panel encoder or from more than one.
-mT5-base is thus the label source, marked $\dagger$ in every dataset-2 table and figure.
+Dataset~2 is the 1 December 2026 review snapshot, with 2,237 witnesses reviewed, yielding 662 with one agreed key, 66 with conflicting keys, and 1,509 with none.
+All 662 agreed keys came from a candidate list, with none typed in or set by a final answer.
+Most lists came from mT5-base with SIF+ABTT at the layer deployed in the tool.
+Of those 662 witnesses, 603 were judged on mT5-base lists alone, and 59 on lists from another panel encoder or more than one.
+We therefore mark mT5-base as the label source ($\dagger$) in every dataset-2 table and figure.
 
 \paragraph{Scoring.}
-Each agreed witness is ranked against all 840 testbed directories, which hold 1,705 witnesses.
-As in routing, a directory scores a witness by its highest cosine with any member, but there is no \texttt{NEW} pseudo-directory and no threshold.
-Acc@1 is the share of witnesses whose top-ranked directory carries the agreed key, and MRR is the mean reciprocal rank of that directory.
-An agreed key that names no testbed directory would be left out of the scores and counted in the code release's outputs; the snapshot has none.
-The code release also scores the witnesses with conflicting keys, at the best rank among their keys, and the reviewers' own keys without later final answers; the tables use the agreed keys only.
+We rank each agreed witness against all 840 testbed directories (1,705 witnesses).
+As in routing, a directory scores a witness by its highest cosine with any member, without a \texttt{NEW} pseudo-directory or a threshold.
+Top-1 accuracy (acc@1) is the share of witnesses whose top-ranked directory carries the agreed key.
+Mean reciprocal rank (MRR) averages $1/r$, where $r$ is the rank of the directory carrying the agreed key.
+An agreed key naming no testbed directory would be excluded from scoring and counted in the code release's outputs, though the snapshot has none.
+Our tables use agreed keys only, while the code release also scores conflicting-key witnesses (at the best rank among their keys) and reviewers' own keys without later final answers.
 
 \paragraph{Selection.}
 Nothing is selected on dataset~2.
-Each encoder and method uses the layer and $D$ selected on the testbed's training split, by the rule of Table~\ref{tab:selected_layers}.
-The train-best method is the post-processing method of highest training DirAcc@1 at its selected layer.
-We select Qwen3-8B's layers in the same way over its 36 layers; its Base and ABTT cells use mean pooling, and its train-best method is ABTT on last-token pooling.
-The character n-gram reference is the testbed's, with vocabulary and IDF fit on training witnesses only.
+Each encoder and method keeps the layer and $D$ selected on the testbed's training split by the rule in Table~\ref{tab:selected_layers}.
+The train-best method has the highest training DirAcc@1 among post-processing methods at its selected layer.
+We choose Qwen3-8B's layers the same way over its 36 layers.
+Its Base and ABTT rows use mean pooling, while its train-best method applies ABTT to last-token pooling (the final token's hidden state instead of token averaging).
+The character n-gram reference comes from the testbed, with vocabulary and inverse document frequency (IDF) fit on training witnesses only.
 
 \paragraph{Intervals.}
-A bootstrap replicate draws reviewed witnesses with replacement ($B=2{,}000$, seed 289), with every fit, layer and $D$ held fixed.
-A paired difference resamples the witnesses that both of its terms can rank, with the same draws for both.
+Each bootstrap replicate samples reviewed witnesses with replacement ($B=2{,}000$, seed 289), holding every fit, layer, and $D$ fixed.
+A paired difference resamples the witnesses that both methods can rank, using the same draws for both.
 Intervals are 95\% percentiles.
-Table~\ref{tab:dataset2_mrr} gives MRR, and Table~\ref{tab:dataset2_headline_ci_diffs} the paired differences.
-The table gives ABTT minus Base for every encoder; where ABTT is the train-best method, this is the train-best minus Base interval.
+Table~\ref{tab:dataset2_mrr} reports MRR, and Table~\ref{tab:dataset2_headline_ci_diffs} reports the paired differences.
+That table lists ABTT minus Base for every encoder, also serving as train-best minus Base when ABTT is train-best.
 
 \paragraph{Depth.}
-Figure~\ref{fig:dataset2_depth} gives acc@1 at every layer.
-At the testbed's 26 collapsed layers (Section~\ref{sec:depth}), uncorrected acc@1 falls to 15.7 to 53.6.
-ABTT lifts these layers to 90.3 to 93.5 in LaTa and PhilTa, and to 81.7 to 85.2 in mT5-base, below its 94.7 at layer~1.
+Figure~\ref{fig:dataset2_depth} plots acc@1 at every layer.
+At the 26 layers that collapse on the testbed (Section~\ref{sec:depth}), uncorrected acc@1 ranges from 15.7 to 53.6.
+After ABTT, those layers reach 90.3 to 93.5 in LaTa and PhilTa, and 81.7 to 85.2 in mT5-base, still below mT5-base's 94.7 at layer~1.
 
 \input{tables/dataset2_headline_mrr}
 \input{tables/dataset2_headline_ci_diffs}
@@ -878,7 +890,7 @@ ABTT lifts these layers to 90.3 to 93.5 in LaTa and PhilTa, and to 81.7 to 85.2 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_dataset2_depth}
-\caption{Held-out dataset 2: acc@1 of the agreed directory at every layer, without correction (Base) and after ABTT with $D$ selected per layer on the testbed's training split. Dashed: character n-gram reference. $\dagger$: label source. As on the testbed (Figure~\ref{fig:depth}), uncorrected LaTa, PhilTa and mT5-base fall at mid-depth, and ABTT lifts those layers, mT5-base's less fully.}
+\caption{Top-1 accuracy (acc@1) of the agreed directory on held-out dataset~2 at every layer, without correction (Base) and after ABTT with $D$ selected per layer on the testbed's training split. The dashed line shows the character n-gram reference, and $\dagger$ marks mT5-base as the label source. As on the testbed (Figure~\ref{fig:depth}), uncorrected LaTa, PhilTa, and mT5-base drop in the middle layers, and ABTT lifts those layers, though less completely for mT5-base.}
 \label{fig:dataset2_depth}
 \end{figure*}
 
@@ -886,11 +898,13 @@ ABTT lifts these layers to 90.3 to 93.5 in LaTa and PhilTa, and to 81.7 to 85.2 
 \section{Per-Layer Results}
 \label{app:per_layer}
 
-Tables~\ref{tab:per_layer_t5} and~\ref{tab:per_layer_emb} give one per-layer record for LaTa, PhilTa and mT5-base and one for LaBSE, Qwen3-0.6B and KaLM-mini: ranking AUROC and cosine gap, routing DirAcc@1, assignment accuracy, and existing and new decision accuracy, each under baseline mean pooling and under ABTT with $D$ tuned per layer on the training split.
+Tables~\ref{tab:per_layer_t5} and~\ref{tab:per_layer_emb} give per-layer records for LaTa, PhilTa, and mT5-base (first table) and for LaBSE, Qwen3-0.6B, and KaLM-mini (second table).
+Both compare baseline mean pooling with ABTT ($D$ tuned per layer on the training split).
+They report ranking AUROC, cosine gap, routing DirAcc@1, assignment accuracy, and existing-versus-new decision accuracy, reported separately for each group.
 Unlike the rest of the paper, these two tables print DirAcc@1 and the accuracies as fractions (0.902 is 90.2 percent).
-Each table marks the ranking-selected and routing-selected layers, and Table~\ref{tab:selected_layers} lists the train-selected layer behind every headline cell.
-Fixing $D$ at ten gives the same AUROC range (0.962 to 0.987 at all 100 panel layers), so the result does not rest on how $D$ is chosen.
-Per-layer values for every other setting are in the code release.
+Each table marks the ranking-selected and routing-selected layers, and Table~\ref{tab:selected_layers} lists the train-selected layer behind every headline result.
+Fixing $D=10$ gives the same AUROC range (0.962 to 0.987 across all 100 panel layers), so this range does not depend on tuning $D$ per layer.
+Per-layer values for all other settings are in the code release.
 
 % The last appendices are set in one column, which keeps their tables beside their text.
 \begingroup
@@ -905,22 +919,23 @@ Per-layer values for every other setting are in the code release.
 \section{SIF and Whitening Baselines}
 \label{app:sif_variants}
 
-Section~\ref{sec:testbed} compares SIF frequency weighting and reduced-rank whitening with ABTT; this appendix gives both.
-Table~\ref{tab:sif_collapsed} summarizes SIF over the collapsed layers of LaTa, PhilTa and mT5-base.
-Table~\ref{tab:headline_ci} gives the SIF and SIF+ABTT cells at train-selected layers, with intervals.
-Per-layer values for every setting in this appendix are in the code release.
+This appendix shows how SIF frequency weighting and reduced-rank whitening compare with ABTT (Section~\ref{sec:testbed}).
+Table~\ref{tab:sif_collapsed} summarizes SIF across the collapsed layers of LaTa, PhilTa, and mT5-base, while Table~\ref{tab:headline_ci} lists the SIF and SIF+ABTT results at train-selected layers with intervals.
+Per-layer values for every setting here are in the code release.
 
 \paragraph{Whitening.}
-Full-rank PCA whitening \citep{su2021whitening} keeps every principal component of the 847 training vectors.
-For Qwen3-0.6B (1,024 dimensions) and KaLM-mini (896), which have more dimensions than training vectors, it rescales a zero-variance direction without bound, so Table~\ref{tab:whiten_reduced} reports none.
-For the four 768-dimensional encoders it is ill-conditioned (condition numbers $3\times10^{5}$ to $10^{16}$), ranks below ABTT at every panel layer, and routes all but at most one test witness to an existing directory, so its assignment accuracy sits at the 62.4 percent class prior.
-Whitening to a reduced dimension, as \citet{su2021whitening} also do, drops the near-null directions and is the fairer comparison (Table~\ref{tab:whiten_reduced}).
-Fit on training embeddings with $r=128$ or $256$ components, it ranks on par with ABTT.
-At each model's train-selected layer, $r=128$ reaches test AUROC 0.973--0.984, against 0.971--0.987 for ABTT.
-Over all 100 panel layers, collapsed layers included, both $r=128$ and $r=256$ stay within 0.021 of ABTT; $r=64$ falls slightly below.
-For ranking, any of these train-fit projections repairs the collapse; for routing, ABTT does best.
-At each model's train-selected routing layer, $r=128$ reaches DirAcc@1 1.9 to 4.5 points below ABTT, and $r=256$ up to 15 points below.
-ABTT stays our reference correction.
+PCA whitening \citep{su2021whitening} rotates centered embeddings onto their principal components and scales each component to unit variance.
+Full-rank whitening keeps all principal components of the 847 training vectors.
+Qwen3-0.6B (1,024 dimensions) and KaLM-mini (896) have more dimensions than the 847 training vectors, leaving zero-variance directions that cannot be rescaled, so Table~\ref{tab:whiten_reduced} reports n/a.
+For the four 768-dimensional encoders, full whitening is numerically unstable, with condition numbers (largest-to-smallest variance ratios) from $3\times10^{5}$ to $10^{16}$.
+It ranks below ABTT at every panel layer and routes all but at most one test witness to an existing directory, leaving assignment accuracy at 62.4 percent, the share of existing test witnesses.
+Whitening to a reduced dimension $r$, as \citet{su2021whitening} also do, drops tiny-variance directions for a fairer comparison (Table~\ref{tab:whiten_reduced}).
+Fit on training vectors with $r=128$ or $256$, it matches ABTT on ranking.
+At each model's train-selected layer, $r=128$ reaches test AUROC 0.973 to 0.984, against 0.971 to 0.987 for ABTT.
+Across all 100 panel layers, collapsed layers included, $r=128$ and $r=256$ stay within 0.021 of ABTT, while $r=64$ falls slightly below.
+Any of these train-fit projections repairs the collapse for ranking, whereas ABTT works best for routing.
+At the train-selected routing layers, $r=128$ trails ABTT in DirAcc@1 by 1.9 to 4.5 points, and $r=256$ by up to 15 points.
+ABTT remains our reference correction.
 
 \input{tables/whiten_reduced}
 
