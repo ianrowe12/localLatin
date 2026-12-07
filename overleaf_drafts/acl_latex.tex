@@ -69,7 +69,7 @@ T5-v1.1-base collapses too; all four collapsing encoders share the T5 v1.1 layou
 Encoder-only models pretrained on the same text do not collapse, nor do two models with the original T5 layout.
 Removing about three principal directions restores every collapsed layer, while zeroing the ten largest coordinates restores none.
 After this correction, all six encoders route witnesses to their source or to ``new'' about equally well, yet without fine-tuning none beats a character n-gram reference at its training-selected layer.
-On 662 further witnesses whose keys reviewers confirmed, held out from every choice, the same layers collapse, the correction helps every encoder, and no encoder beats the character n-gram reference.
+On 662 further witnesses whose keys reviewers confirmed, held out from every choice, retrieval accuracy drops at the same middle layers, the correction helps every encoder, and no encoder beats the character n-gram reference.
 \end{abstract}
 
 \section{Introduction}
@@ -102,10 +102,10 @@ Among our six raw T5 encoders, collapse tracks the T5 v1.1 layout, with a gated-
 T5-v1.1-base collapses on Latin too (lowest AUROC 0.489).
 Encoder-only siblings LaBERTa and PhilBERTa avoid collapse, as do original T5-base \citep{raffel2020t5} and T5-efficient-base \citep{tay2022scale}, which keeps T5-base's layout without supervised tasks on about 30 times fewer tokens.
 
-Inside collapsed layers, about three directions hide the signal.
-Removing three principal components lifts all 26 layers to AUROC 0.914 or above, and mT5-base improves up to ten.
+In collapsed layers, about three directions hide the signal.
+Removing three components lifts all 26 layers to AUROC 0.914 or above, and mT5-base improves up to ten.
 Zeroing the ten largest coordinates restores none, though the first component sits mostly on them.
-Pooling without the comma, period and end-of-sequence token \texttt{</s>} restores every collapsed LaTa layer, whereas dropping up to 100 token types restores none in mT5-base.
+Pooling without the comma, period and end-of-sequence token \texttt{</s>} restores every collapsed LaTa layer, while dropping up to 100 token types restores none in mT5-base.
 
 This paper makes four contributions.
 (1)~A per-layer retrieval profile of T5 encoders, the first we know of, showing a mid-depth collapse that mean cosine misses, top-PC share flags and ABTT reverses (Section~\ref{sec:depth}).
@@ -140,9 +140,10 @@ Its witnesses are never added to the testbed, and no setting is chosen on them.
 \paragraph{Split.}
 \label{sec:setup}
 We divide the 1,705 testbed witnesses into 847 training and 858 test witnesses (Appendix~\ref{app:testbed_details}).
-Every fitted statistic (ABTT mean and components, token frequencies, n-gram vocabulary) and every label-based choice (layer, removed-component count $D$, routing threshold, dataset-2 post-processing, fine-tuning pairs) behind the reported testbed and dataset-2 numbers comes from the 847 training witnesses.
-Main-text testbed layer statistics come from those 847 witnesses too, while reported testbed scores use only the 858 test witnesses, so no evaluated witness informs any fit or choice.
-Besides the English diagnostic (Section~\ref{sec:models}) and a check fit on other CCL decretal excerpts (Appendix~\ref{app:external_abtt}), no outside corpus is used, and no non-CCL text enters any fit, choice or retrieval score.
+In our main evaluation protocol, every fitted statistic (ABTT mean and components, token frequencies, n-gram vocabulary), every main-text testbed layer statistic, and every label-based choice (layer, removed-component count $D$, routing threshold, dataset-2 post-processing, fine-tuning pairs) comes from the 847 training witnesses.
+Every reported testbed score under this protocol uses only the 858 test witnesses.
+A few diagnostic checks, each marked where it appears, depart from this (the corrections fit without the split in Appendix~\ref{app:external_abtt}, including fits and scores on all 1,705 witnesses, and the best-test-threshold diagnostic in Section~\ref{sec:routing}).
+Besides the English geometry check (Section~\ref{sec:models}) and the check on other CCL decretal excerpts (Appendix~\ref{app:external_abtt}), no outside corpus is used, and no non-CCL text enters any fit, choice or retrieval score.
 That decretal fit restores every collapsed layer with enough components removed, yet routes worse.
 A \emph{same-source pair} is two witnesses from the same directory; a \emph{different-source pair} is two from different directories.
 Pairs form only within one half (565 training and 596 test same-source pairs), so training witnesses never enter test pairs.
@@ -152,7 +153,7 @@ Pairs form only within one half (565 training and 596 test same-source pairs), s
 \emph{Ranking} scores every test pair by cosine of mean-pooled embeddings, reporting AUROC with same-source pairs as positives.
 \emph{Routing} assigns each test witness to an existing directory or ``new'' via a threshold; DirAcc@1 is the share of correct decisions (Section~\ref{sec:routing}).
 A \emph{collapsed layer} has \emph{baseline} (uncorrected) test AUROC below 0.70; this cutoff only labels layers and selects no reported number.
-Two label-free training-vector statistics describe each layer, \emph{mean pairwise cosine} for anisotropy \citep{ethayarajh2019contextual} and \emph{top-PC share} (the first principal component's share of centered variance).
+Two label-free training statistics describe each layer, \emph{mean pairwise cosine} \citep{ethayarajh2019contextual} and \emph{top-PC share} (the first principal component's share of centered variance).
 
 \input{tables/models_main}
 
@@ -258,7 +259,7 @@ In collapsed layers, about three principal directions mask the retrieval signal.
 \label{fig:localize}
 \end{figure*}
 
-Across all 26 collapsed layers, we fit each change on training embeddings and count a layer as restored at test AUROC 0.90 or above (Appendix~\ref{app:localizing}).
+Across the 26 collapsed layers, we fit each change on training vectors and count a layer as restored at test AUROC $\ge 0.90$ (Appendix~\ref{app:localizing}).
 
 \paragraph{Zeroing the ten largest coordinates restores no collapsed layer.}
 Outlier coordinates (very large vector entries) dominate cosine similarity in pretrained transformers, and zeroing them can improve pooled embeddings \citep{timkey2021rogue,luo2021positional}.
@@ -324,10 +325,10 @@ At the same layer, centering alone ($D=0$) scores 12 to 26 points below ABTT in 
 We do not test what in the removed components produces this gain.
 
 \paragraph{No frozen encoder at its train-selected layer beats a character n-gram reference.}
-The best ABTT scores in Table~\ref{tab:headline} tie the reference.
+The best ABTT scores in Table~\ref{tab:headline} tie it.
 LaBSE ranks at 0.987, and Qwen3-0.6B and KaLM-mini route at 89.4, every difference interval including zero.
 In ranking, LaTa and Qwen3-0.6B trail by 0.016 and 0.014 AUROC (intervals excluding zero), and mT5-base trails by 0.012, its interval touching zero (0.000 to 0.027).
-For routing, only LaTa trails (3.7 points, interval excluding zero; Table~\ref{tab:headline_ci_diffs}).
+For routing, only LaTa trails with an interval excluding zero, by 3.7 points (Table~\ref{tab:headline_ci_diffs}).
 
 \paragraph{Fine-tuning Qwen3-0.6B and KaLM-mini adds about two routing points over ABTT.}
 As a supervised reference, we contrastively fine-tune LaTa, Qwen3-0.6B and KaLM-mini on 499 same-source training pairs (Appendix~\ref{app:reference_systems}).
@@ -335,7 +336,7 @@ Over five reseedings redrawing query and reference roles among test witnesses (T
 In the single run of Table~\ref{tab:headline}, the gains are 2.0 and 3.1 points (only KaLM-mini's interval excludes zero), and LaTa drops 0.9.
 These fine-tuned scores are optimistic because 206 of the 535 existing test witnesses (38.5\%) belong to directories that also supplied a training pair.
 On ranking, fine-tuned Qwen3-0.6B and KaLM-mini score above the n-gram reference in point estimate (0.996 and 0.997 AUROC).
-After fine-tuning, ABTT no longer helps ranking and lowers AUROC in point estimate for all three models (by 0.002 to 0.014, every interval including zero), matching \citet{rajaee2021finetuning}.
+After fine-tuning, ABTT no longer helps ranking and lowers AUROC in point estimate for all three (by 0.002 to 0.014, every interval including zero), as in \citet{rajaee2021finetuning}.
 
 \input{tables/dataset2_headline_main}
 
@@ -863,7 +864,7 @@ This appendix gives the details of dataset~2 omitted from Sections~\ref{sec:data
 
 \paragraph{Review.}
 % TODO(reviewers): description and credit pending
-Reviewers working with the CCL project judged the 2,238 witnesses in our review tool, which showed each witness beside the ten testbed directories an encoder ranked highest.
+Reviewers working with the CCL project judged 2,237 of the 2,238 witnesses in our review tool, which showed each witness beside the ten testbed directories an encoder ranked highest.
 A reviewer picked the directory sharing the witness's source.
 If none of the ten matched, the reviewer could say so and optionally type the source's key.
 The project director can also record a final answer that settles a witness.
