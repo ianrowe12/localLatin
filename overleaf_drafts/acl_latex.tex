@@ -457,86 +457,122 @@ We used AI assistants to write and check code, and the authors verified all code
 \section{Corpus Provenance and Derivation}
 \label{app:corpus_provenance}
 
-This appendix records where the testbed text comes from and how our files were derived from it, in the detail that Section~\ref{sec:dataset} leaves out.
+This appendix records where the testbed text comes from and how we derived our files, adding details left out of Section~\ref{sec:dataset}.
 
-\paragraph{The project.} CCL \citep{firey2009ccl} is an open-access digital edition founded in 2009; \citet{eichbauer2014ccl} reviews it.\footnote{Founding year, proofreading standard, the one manuscript transcribed by handwritten text recognition, the design of the identifiers, the assignment and verification of keys, and the extent of unidentified material: unpublished documentation and correspondence supplied by the project, 2026.} Its texts are early medieval canon-law manuscripts, most of them ninth-century and never edited to modern standards. A witness is one manuscript's copy of a source text, transcribed as one unit (one canon or excerpt). Transcription is manual, from manuscript images or, for some texts, eighteenth-century printings, except for one manuscript transcribed by handwritten text recognition (Paris, BnF, lat.\ 1454; 142 of the 1,705 witnesses), which is still in proofreading. Since 2019, a proofreader checks each new transcription against an image of the folio, letter by letter \citep{ccl2026desks}.
+\paragraph{The project.}
+CCL \citep{firey2009ccl} is an open-access digital edition founded in 2009 and reviewed by \citet{eichbauer2014ccl}.\footnote{Unpublished documentation and correspondence supplied by the project in 2026 are the source for the founding year, proofreading standard, handwritten-text-recognition manuscript, identifier design, key assignment and verification, and amount of unidentified material.}
+Its texts are early medieval canon-law manuscripts, most of them ninth-century and never edited to modern standards.
+Each witness is one manuscript's copy of a source text, transcribed as a single unit (one canon or excerpt).
+Most witnesses were transcribed by hand from manuscript images, or from eighteenth-century printings for some texts.
+The lone exception is Paris, BnF, lat.\ 1454 (142 of the 1,705 witnesses), transcribed by handwritten text recognition and still in proofreading.
+Since 2019, a proofreader checks each new transcription letter by letter against an image of the manuscript leaf (folio) \citep{ccl2026desks}.
 
-\paragraph{Labels.} The project has two identifier systems, both designed at its launch. Our file names are location identifiers: they record the manuscript siglum, the folium and the unit's position on it, and encode no source. The source key names the common source that units in different manuscripts copy, such as a fourth-century council or a papal decretal, once that source is identified, and our directories reuse that key as supplied. A key encodes the type of source, its point of origin, its date and its reference in modern scholarship, such as a canon number. A label counts as key-named when it begins with a four-letter code, a period, a year and a period; by this rule 689 of the 840 directory labels are source keys. The other 151 are modern edition citations, the Apostolic Canons, references to other collections, biblical references, and a handful of unidentified sources; each unidentified source is a singleton directory and contributes no positive pairs.
+\paragraph{Labels.}
+The project has used two identifier systems since its launch.
+Our file names are location identifiers recording the manuscript code (siglum), leaf (folio), and position on that leaf, without encoding the source.
+Once a source is identified, such as a fourth-century council or a papal legal ruling (decretal), the project assigns a source key that our directories reuse as supplied.
+Each key encodes the source type, origin, date, and modern scholarly reference, such as a canon number.
+We count a directory label as key-named when it starts with a four-letter code, a period, a year, and a period.
+By that rule, 689 of the 840 directory labels are source keys.
+The other 151 are modern edition citations, the Apostolic Canons, references to other collections, biblical references, and a handful of unidentified sources.
+Each unidentified source is a singleton directory and forms no same-source pairs.
 
-\paragraph{Assignment and verification.} Keys were assigned by the project's director, a specialist in early medieval canon law, or by graduate students working under the director's supervision, who had enough Latin to check a manuscript version against the modern authoritative version of the source. Verification, and occasional correction, runs through the project's parallel display, which sets side by side all units that share a key and shows how far their wording agrees. A misidentified unit stands out there as a text that cannot be a version of the others. This is verification by collation (see Limitations). The project supplied two label corrections during this study, and both are logged with the frozen testbed. We assigned no label ourselves and changed only those two. What remains unidentified is large: across the several hundred manuscripts that contain the project's texts, thousands of units still carry no key, and they are the queries that routing is meant to serve.
+\paragraph{Assignment and verification.}
+Keys were assigned by the project's director, an early medieval canon-law specialist, or by supervised graduate students with enough Latin to check a manuscript version against the modern authoritative version of the source.
+Verification and occasional corrections use the project's parallel display, which lines up all units sharing a key side by side to show how closely their wording agrees.
+A misidentified unit stands out there because it cannot be a version of the same source as the others.
+This check is verification by collation (see Limitations).
+The project supplied two label corrections during this study, both logged with the frozen testbed.
+We assigned no labels ourselves and changed only those two.
+Across the project's several hundred manuscripts, thousands of units still lack a key, and those units are the queries that routing is meant to serve.
 
-\paragraph{Derivation.} We hold the witnesses as plain text derived from CCL TEI-P5 exports. The rule is one file per unit: the directory is the source key from the unit's \texttt{scholSource} division, which is stripped from the text so that no file carries its own label; the text is the manuscript rubric followed by the canon text, with inline markup flattened (editorial notes kept, deletions dropped) and layout whitespace collapsed; a unit without a source key receives no directory. The rule is scripted. On a current export of one manuscript (Paris, BnF, lat.\ 2123), it reproduces all 279 units present in both the export and the corpus character for character after whitespace normalization, and places every one in the same directory.
+\paragraph{Derivation.}
+We hold the witnesses as plain text derived from CCL's TEI-P5 XML exports via a script that writes one file per unit.
+The script names each file's directory from the unit's \texttt{scholSource} XML division and strips that division from the text so no file carries its own label.
+Units without a source key receive no directory.
+The script keeps the manuscript heading (rubric) and canon text, flattens inline XML markup (keeping editorial notes and dropping deletions), and collapses layout whitespace.
+On a current export of one manuscript (Paris, BnF, lat.\ 2123), it reproduces all 279 units shared by the export and our corpus character for character after whitespace normalization and puts every unit in the same directory.
 
 \FloatBarrier
 \section{Experimental Setup Details}
 \label{app:testbed_details}
 
-This appendix gives the setup details that Section~\ref{sec:testbed} leaves out.
+This appendix gives the setup details left out of Section~\ref{sec:testbed}.
 
 \paragraph{Split.}
-A singleton directory (545 of 840) has one witness and no pair, so it goes whole to one split; the singletons are spread over both.
-Doubletons also go whole to one side.
-Larger directories are divided internally, so that every size class yields training positives.
-Pairs form only within a split.
+Each singleton directory (545 of 840) holds one witness and forms no pair, so it goes whole into one split, with singletons spread across both halves.
+Directories with two witnesses (doubletons) also stay whole in one half.
+Larger directories are divided across both halves so every multi-witness directory size yields training same-source pairs.
+Pairs form only within one split.
 
 \paragraph{KaLM-mini attention.}
-KaLM-mini, a decoder, attends bidirectionally, as its checkpoint's own modeling code specifies.
+Although KaLM-mini is a decoder, it uses bidirectional attention (every token attends to earlier and later tokens), matching its checkpoint's modeling code.
 
 \paragraph{Further layer statistics.}
-Let $p_i = \lambda_i / \sum_j \lambda_j$ for the covariance eigenvalues $\lambda_1 \geq \lambda_2 \geq \dots$ of the centered training embeddings; the top-PC share is $p_1$.
-The \emph{effective rank} is $\exp(-\sum_i p_i \log p_i)$, the entropy effective rank of \citet{roy2007effectiverank} applied to the covariance eigenvalues.
-It is 1 when one direction holds all the variance.
-The \emph{cosine gap} $g$ is the mean same-directory test cosine minus the mean different-directory test cosine.
-The \emph{standardized gap} $g/s$ divides it by the standard deviation $s$ of all pairwise test cosines, which puts models with different cosine spreads on one scale.
-The two gaps need labels; the effective rank, like the top-PC share and the mean pairwise cosine, does not.
-Our mean pairwise cosine averages over all pairs of pooled passages, an adaptation of the word-level statistic of \citet{ethayarajh2019contextual}, which uses random pairs.
+Let $\lambda_1 \geq \lambda_2 \geq \dots$ be the eigenvalues of the covariance matrix of the centered training embeddings, and let $p_i = \lambda_i / \sum_j \lambda_j$ be the variance share on the $i$-th principal component.
+Under this notation, $p_1$ is the top-PC share.
+The \emph{effective rank} is $\exp(-\sum_i p_i \log p_i)$, the entropy effective rank of \citet{roy2007effectiverank} on those variance shares.
+It estimates how many independent directions carry the variance, equaling 1 when one direction holds all of it.
+The \emph{cosine gap} $g$ is the mean same-source test cosine minus the mean different-source test cosine.
+Dividing $g$ by the standard deviation $s$ of all pairwise test cosines gives the \emph{standardized gap} $g/s$, putting models with different cosine spreads on one scale.
+Both gaps need labels, while effective rank, top-PC share, and mean pairwise cosine do not.
+Our mean pairwise cosine averages over all pairs of pooled witnesses, adapting the word-level statistic of \citet{ethayarajh2019contextual}, which uses random pairs.
 
 \paragraph{SIF.}
-SIF \citep{arora2017sif} reweights each token by $a/(a+p(w))$ before pooling, with $a=10^{-3}$ and $p(w)$ estimated on training texts.
-It gives special tokens, such as the end-of-sequence token \texttt{</s>}, zero weight.
-We use only this weighting step of SIF, not its common-component removal.
-SIF+ABTT applies both.
+Smooth Inverse Frequency \citep[SIF;][]{arora2017sif} multiplies each token vector by $a/(a+p(w))$ before pooling, with $a=10^{-3}$.
+Here $p(w)$ is the fraction equal to $w$ among non-special training tokens kept by the pooling filter.
+Frequent tokens receive smaller weights, and special tokens such as the end-of-sequence token \texttt{</s>} receive weight zero.
+We apply only this token weighting and omit SIF's own common-component removal.
+SIF+ABTT applies SIF weighting followed by ABTT.
 
 \paragraph{Software.}
-We extract hidden states with PyTorch \citep{paszke2019pytorch} and Hugging Face Transformers \citep{wolf2020transformers}, fit whitening and the character TF-IDF reference with scikit-learn \citep{pedregosa2011scikit}, and compute principal components and the remaining statistics with NumPy \citep{harris2020numpy}.
-BM25 is our own implementation.
+We extract hidden states with PyTorch \citep{paszke2019pytorch} and Hugging Face Transformers \citep{wolf2020transformers}, fit whitening and the character n-gram TF-IDF reference with scikit-learn \citep{pedregosa2011scikit}, and compute principal components and the remaining statistics with NumPy \citep{harris2020numpy}.
+BM25, a keyword-matching score, is our own implementation.
 
 \FloatBarrier
 \section{Fitting the Correction Without the Split}
 \label{app:external_abtt}
 
 % TODO(provenance): confirm source of the decretal-excerpt files
-ABTT uses no labels, so its mean and components need not come from the training split (Section~\ref{sec:setup}).
-Here we fit them, and three rescalings, on another set of CCL files, separate from the testbed and dataset~2: 439 labeled witnesses in 104 directories, from files provided with the CCL materials and organized as decretal excerpts, embedded with the same model settings and pooling filter as the testbed.
-None of these files repeats a testbed witness exactly, and 2 of the 439 reach a character 5-gram Jaccard similarity of 0.5 or more with one.
-We use the decretal fit in two ways.
-In the first, it replaces only the training fit: the layer, $D$ and threshold are still selected on training labels, and scores are on the test split.
-In the second, no testbed text or label enters any fit or setting, and scores are over all 1,705 testbed witnesses; the table's last row, fit on the testbed itself, is a reference only.
+ABTT uses no labels, so its mean and principal components need not come from the training split (Section~\ref{sec:setup}).
+Here we fit ABTT and three rescalings on a separate CCL set outside the testbed and dataset~2.
+That set holds 439 labeled witnesses in 104 directories, taken from CCL files organized as decretal excerpts (passages from papal legal rulings) and embedded with the same model settings and pooling filter as the testbed.
+None repeats a testbed witness exactly, and 2 of the 439 reach a character 5-gram Jaccard similarity of 0.5 or more with one.
+This similarity is the share of distinct five-character sequences in either text that occur in both.
+We test this decretal fit in two ways.
+First, it replaces only the training fit of the mean and components, while training labels still choose the layer, $D$, and threshold, and scores come from the test split.
+Second, no testbed text or label enters any fit or setting, and scores cover all 1,705 testbed witnesses.
+The last row of Table~\ref{tab:external_fixes}, fit on the testbed itself, is included only as a reference.
 
 \paragraph{Decretal fit, settings from training labels.}
-To compare two top-$D$ subspaces we average the squared cosines of their principal angles.
-The score is 1 for identical subspaces and about $D/d$ for random subspaces in $d$ dimensions.
-At all 26 collapsed layers, the first component fit on the decretal excerpts matches the training one (0.886 or more, median 0.998); at 8 of the other 10 raw T5 layers it does not (below 0.5), and for the embedding-trained encoders the median over layers is 0.433 to 0.703.
-The top 3 and top 10 subspaces are only partly shared (0.469 to 0.929), against 0.848 to 0.995 between the training and test splits of the testbed.
-With the decretal fit and $D$ selected on training DirAcc@1, ABTT still restores all 26 collapsed layers (median test AUROC 0.965, against 0.977 with the training fit), but DirAcc@1 falls at 95 of the 100 panel layers (median change over all layers $-3.7$ points, largest fall 12.8).
-Fitting on all 1,705 testbed witnesses without labels matches the training fit (median differences: AUROC $-0.001$, DirAcc@1 $+0.6$ points), but that fit sees the test text.
-Components from other text thus repair the collapse, at some cost to routing.
+To measure how closely two top-$D$ subspaces overlap, we average the squared cosines of their principal angles, which equals the sum of squared dot products over all pairs of one orthonormal basis vector from each subspace, divided by $D$.
+This score is 1 for identical subspaces and about $D/d$ for random subspaces in $d$ dimensions.
+At all 26 collapsed layers, the decretal first principal component matches the training one (0.886 or more, median 0.998).
+In 8 of the 10 non-collapsed raw T5 layers it does not (below 0.5), and for the embedding-trained encoders the layer median is 0.433 to 0.703.
+The top-3 and top-10 subspaces overlap only partly (0.469 to 0.929), compared with 0.848 to 0.995 between the testbed's training and test halves.
+With the decretal fit and $D$ chosen on training DirAcc@1, ABTT still restores all 26 collapsed layers (median test AUROC 0.965, compared with 0.977 for the training fit).
+Routing accuracy drops, with DirAcc@1 falling at 95 of the 100 panel layers (median change $-3.7$ points across all layers, largest drop 12.8).
+Fitting ABTT without labels on all 1,705 testbed witnesses matches the training fit (median changes of $-0.001$ AUROC and $+0.6$ DirAcc@1 points), though it sees the test text.
+External components therefore repair the collapse, at some cost to routing.
 
 \paragraph{Decretal fit, no testbed text or label.}
-Table~\ref{tab:external_fixes} fits the corrections on the decretal excerpts alone and applies them to all 1,705 testbed witnesses.
-Besides ABTT with fixed $D$, we test three rescalings after subtracting the decretal mean (defined in the table caption); per-component standardization is whitening to $r$ dimensions.
-A collapsed layer counts as restored when the pair AUROC over all testbed witness pairs reaches 0.90.
-We call leave-one-out nearest-neighbour accuracy NN@1: each of the 1,160 witnesses with a same-directory partner retrieves its most similar other witness, with no threshold and no \texttt{NEW} option, so it is not comparable with DirAcc@1.
-As a check, this pipeline's uncorrected test AUROC matches the main evaluation within $10^{-6}$ at all 100 panel layers.
-Centering and ABTT with one component restore no collapsed layer, and per-coordinate standardization restores 12.
+Except for the reference row, we fit the corrections in Table~\ref{tab:external_fixes} on the decretal excerpts alone and apply them to all 1,705 testbed witnesses.
+Besides ABTT with fixed $D$, we test three rescalings (defined in the table caption) applied after subtracting the decretal mean.
+Per-component standardization is PCA whitening to $r$ dimensions.
+A collapsed layer counts as restored when its ranking AUROC over all testbed pairs reaches 0.90.
+We also report leave-one-out nearest-neighbor accuracy (NN@1), the fraction of the 1,160 witnesses with a same-directory partner whose most similar other witness is in the same directory.
+Because NN@1 uses no threshold and no \texttt{NEW} option, it is not comparable with DirAcc@1.
+As a check, this pipeline matches the main evaluation's uncorrected test AUROC within $10^{-6}$ at all 100 panel layers.
+Centering and ABTT with $D=1$ restore no collapsed layer, while per-coordinate standardization restores 12.
 ABTT with $D=3$ restores 23, missing mT5-base layers 8 to 10 (0.888 to 0.895).
-Scored on test pairs only, as in Table~\ref{tab:d_ablation}, the same fit restores all 26, as the training fit does.
-$D=10$ restores all 26, as does every per-component rescaling.
-Every correction raises median NN@1 over the 100 panel layers above the uncorrected 0.826.
-The gain is not uniform: centering lowers NN@1 at 59 of the 100 layers, and variance scaling with $r=64$ at 41.
-ABTT with $D=10$ reaches 0.922 and per-component standardization with $r=256$ reaches 0.926; at $D=3$, ABTT fit on the decretal excerpts reaches 0.900, against 0.906 when fit on all testbed witnesses.
+Scored on test pairs only, as in Table~\ref{tab:d_ablation}, that same fit restores all 26, like the training fit.
+Setting $D=10$ restores all 26 over the full testbed, as does every per-component rescaling.
+Every correction lifts median NN@1 across the 100 panel layers above the uncorrected 0.826, though unevenly.
+Centering lowers NN@1 at 59 of the 100 layers, and variance scaling with $r=64$ lowers it at 41.
+ABTT with $D=10$ reaches 0.922 and per-component standardization with $r=256$ reaches 0.926.
+At $D=3$, the decretal fit reaches 0.900, compared with 0.906 when fit on all testbed witnesses.
 We report fixed settings because choosing the layer and setting by decretal AUROC is unreliable.
-Across the six panel models and six corrections, counting no correction as one of the six (36 combinations), that choice lands below the best testbed AUROC for the correction in 30 cases, by a median of 0.018.
+Across the six panel models and six corrections (counting no correction as one of the six, for 36 combinations), that choice falls below the best testbed AUROC for the correction in 30 cases, by a median of 0.018.
 
 \begin{table}[t]
 \centering
@@ -559,11 +595,11 @@ Component var., $r=64$ & 26 & 0.846 \\
 Component var., $r=128$ & 26 & 0.896 \\
 Component var., $r=256$ & 26 & 0.904 \\
 \midrule
-\multicolumn{3}{l}{\emph{Reference: fit on all 1,705 testbed witnesses}} \\
+\multicolumn{3}{l}{\emph{Reference (fit on all 1,705 testbed witnesses)}} \\
 ABTT, $D=3$ & 26 & 0.906 \\
 \bottomrule
 \end{tabular}
-\caption{Corrections fit on the 439 decretal-excerpt vectors only, then applied to all 1,705 testbed witnesses. Restored: collapsed layers (of 26) whose pair AUROC over all testbed pairs reaches 0.90. NN@1: median over the 100 panel layers of leave-one-out nearest-neighbour accuracy, not comparable with DirAcc@1. SD: divide by the decretal standard deviation of each coordinate, or of each of the top $r$ decretal principal components; var.: divide by the component's variance. The reference row fits on the scored witnesses without labels.}
+\caption{Corrections fit on the 439 decretal-excerpt vectors only and applied to all 1,705 testbed witnesses. Restored counts collapsed layers (of 26) reaching ranking AUROC 0.90 over all testbed pairs. NN@1 is the median leave-one-out nearest-neighbor accuracy over the 100 panel layers and is not comparable with DirAcc@1. The SD rows divide each coordinate, or each of the top $r$ decretal principal components, by its decretal standard deviation. The var.\ rows divide each component by its decretal variance. The reference row fits ABTT without labels on the scored witnesses.}
 \label{tab:external_fixes}
 \end{table}
 
@@ -571,29 +607,31 @@ ABTT, $D=3$ & 26 & 0.906 \\
 \section{Collapse by Depth: Further Diagnostics}
 \label{app:depth_extra}
 
-This appendix adds the diagnostics behind the four findings of Section~\ref{sec:depth} and the SIF baseline, on baseline mean-pooled hidden states unless a paragraph says otherwise.
+This appendix adds the diagnostics behind the four findings of Section~\ref{sec:depth} and the SIF baseline, using uncorrected mean-pooled hidden states unless noted otherwise.
 Per-layer values are in the code release.
 
 \input{tables/geometry_correlations}
 
 \paragraph{Geometry at the collapsed layers.}
-At the 26 collapsed layers, effective rank lies between 1.0 and 4.6; in the embedding-trained models it ranges from 16 to 150.
-At mT5-base layers 5--11 one direction holds all the variance to three decimals.
-ABTT with ten components, fit on training vectors, removes the concentration on held-out passages too: at the collapsed layers, test top-PC share falls to 0.03--0.05 and effective rank rises to 148--173.
+At the 26 collapsed layers, effective rank lies between 1.0 and 4.6, compared with 16 to 150 in the embedding-trained models.
+In mT5-base layers 5 to 11, one direction holds all the variance to three decimal places.
+ABTT with ten components, fit on training vectors, removes this concentration on test witnesses too.
+At the collapsed layers, test top-PC share drops to between 0.03 and 0.05, and effective rank rises to between 148 and 173.
 
 \paragraph{Correlations with ranking.}
-Across all 100 panel layers, top-PC share and effective rank reach Spearman $-0.77$ and $+0.77$ with baseline AUROC (Table~\ref{tab:geometry_correlations}).
-Both values are inflated by the two clusters of collapsed and healthy layers, and layers within a model are not independent.
-Within the 26 collapsed layers, top-PC share carries no ordering (Spearman $+0.24$, $p=0.23$).
-Within the 74 healthy layers it orders them only moderately ($-0.49$).
-Unlike Figure~\ref{fig:diagnostics} and Section~\ref{sec:depth}, which use training passages, Table~\ref{tab:geometry_correlations} computes mean pairwise cosine on test passages.
-Within the three panel T5 encoders it correlates positively with AUROC on either split ($+0.72$ on training passages, $+0.67$ on test passages).
-This pattern does not carry over to T5-v1.1-base, whose collapsed layers sit at mean cosines of 0.87 to 0.96 on training passages, around the 0.91 and 0.92 of its two healthy layers; within that model the correlation is $-0.64$.
-The raw cosine gap, the margin a routing threshold works with, tracks ranking poorly: across the panel it correlates with AUROC at Spearman $+0.22$.
-The absence of a reliable ordering agrees with reports that geometric statistics do not reliably predict downstream performance \citep{kulkarni2026geometry,nastase2025geometry}.
+Across all 100 panel layers, top-PC share and effective rank reach Spearman rank correlations of $-0.77$ and $+0.77$ with baseline AUROC (Table~\ref{tab:geometry_correlations}).
+Both correlations are inflated by the split into collapsed and healthy clusters, and layers from one model are not independent.
+Within the 26 collapsed layers alone, top-PC share does not order layers by AUROC (Spearman $+0.24$, $p=0.23$).
+Among the 74 healthy layers, it orders them only moderately ($-0.49$).
+Whereas Figure~\ref{fig:diagnostics} and Section~\ref{sec:depth} compute mean pairwise cosine on the training split, Table~\ref{tab:geometry_correlations} computes it on test witnesses.
+For the three raw T5 panel encoders, it correlates positively with AUROC on both splits ($+0.72$ on training, $+0.67$ on test).
+That pattern does not hold for T5-v1.1-base, where collapsed layers have training mean cosines of 0.87 to 0.96, around the 0.91 and 0.92 of its two healthy layers.
+Inside that model, the correlation is $-0.64$.
+The raw cosine gap, the score margin a routing threshold has to work with, tracks ranking poorly (Spearman $+0.22$ across the panel).
+This lack of consistent ordering agrees with prior work showing that geometric statistics do not reliably predict downstream performance \citep{kulkarni2026geometry,nastase2025geometry}.
 
 \paragraph{SIF at the collapsed layers.}
-At the collapsed layers SIF recovers about 80 percent of the ABTT gain in LaTa and PhilTa, and under 10 percent in mT5-base (Table~\ref{tab:sif_collapsed}).
+At the collapsed layers, SIF recovers about 80 percent of ABTT's gain in LaTa and PhilTa, and under 10 percent in mT5-base (Table~\ref{tab:sif_collapsed}).
 It stays below ABTT at every collapsed layer.
 
 \input{tables/sif_collapsed_summary}
