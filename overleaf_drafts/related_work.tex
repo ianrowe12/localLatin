@@ -3,29 +3,32 @@
 
 \paragraph{Measuring anisotropy.}
 Contextual embeddings cluster in a narrow cone, usually checked by mean cosine over random pairs \citep{gao2019degeneration, ethayarajh2019contextual}.
-That average does not measure how evenly vectors fill the space \citep{rudman2022isoscore}.
+That average does not measure how evenly vectors spread \citep{rudman2022isoscore}.
 For pooled output embeddings, the variance share of the largest coordinate or top principal component predicts how much rank-based similarity gains over cosine \citep{parupudi2026anisotropy}.
-Topological features led by effective rank (how many dimensions vectors use) moderately predict retrieval \citep{rottach2025topology}.
+A combined geometric measure led by effective rank (how many dimensions vectors use) moderately predicts retrieval \citep{rottach2025topology}.
 Still, geometric statistics do not reliably predict task performance \citep{nastase2025geometry, kulkarni2026geometry}.
 We test how mean cosine and top-PC share track retrieval at every layer (Section~\ref{sec:depth}).
 
-\paragraph{Outlier dimensions and their tokens.}
-One to three outlier dimensions, coordinates with very large values, dominate cosine similarity in pretrained transformers \citep{timkey2021rogue}.
-In BERT, they are tied to a few layer-normalization weights and to token frequency \citep{kovaleva2021bertbusters, puccetti2022outlier}.
-Capping their values improves mean-pooled sentence embeddings \citep{luo2021positional}, though multilingual BERT stays anisotropic without outliers \citep{rajaee2022mbert}.
-The large values occur mostly on the separator token \texttt{[SEP]} that BERT appends to every input, and on the period and the comma \citep{bondarenko2023quantizable}.
+\paragraph{Outlier dimensions and tokens.}
+One to three outlier dimensions (coordinates with very large values) dominate cosine similarity in pretrained transformers \citep{timkey2021rogue}.
+In BERT, they are tied to a few layer-normalization weights and token frequency \citep{kovaleva2021bertbusters, puccetti2022outlier}.
+Setting those coordinates to zero improves mean-pooled sentence embeddings \citep{luo2021positional}, though multilingual BERT stays anisotropic without outliers \citep{rajaee2022mbert}.
+The large values occur mostly on the period, comma, and separator token \texttt{[SEP]} that BERT appends to every input \citep{bondarenko2023quantizable}.
 Dropping punctuation and special tokens before pooling improves sentence similarity \citep{fusterbaggetto2022anisotropy}.
 Decoder language models produce massive activations on starting and delimiter tokens \citep{sun2024massive}.
-The original T5 encoder has outliers growing with depth \citep{zhao2025outlier}, and outlier dimensions survive fine-tuning \citep{rudman2023outlier}.
-On pooled T5 encoder states, we compare zeroing coordinates, removing directions and dropping tokens (Section~\ref{sec:localizing}).
+In the original T5 encoder, outliers grow in later layers \citep{zhao2025outlier}.
+Outlier dimensions survive fine-tuning \citep{rudman2023outlier}.
+On pooled T5 encoder vectors, we compare zeroing coordinates, removing directions and dropping tokens (Section~\ref{sec:localizing}).
 
 \paragraph{Layer-by-layer analysis and corrections after training.}
 Prior T5 embedding work reads the final layer \citep{ni2022sentencet5} or averages the first and last \citep{huang2021whiteningbert}.
 \citet{godey2024anisotropy} trace anisotropy across T5-base's encoder and decoder layers without measuring retrieval.
-At mid-depth, large decoder language models dip in retrieval and similarity before recovering near the end, while two embedding-trained decoders stay roughly flat before rising \citep{rizwan2026lexicality}.
-Corrections after training remove the mean and top principal components \citep{mu2018allbutthetop}, equalize variance across directions by whitening \citep{su2021whitening}, or down-weight frequent tokens \citep{arora2017sif}.
-\citet{timkey2021rogue} apply such corrections at every layer of four models, finding that outlier dimensions hide useful representations.
-We follow them and test for hidden signal with ABTT.
-In a multilingual encoder, whitening beats zeroing outlier dimensions \citep{haemmerl2023anisotropy}.
-Subtracting the mean alone gives embedding models gains under one point \citep{ren2026meanbias}, and anisotropy corrections stop helping after fine-tuning \citep{rajaee2021finetuning}.
-On Latin text reuse, word- and character-based methods match or beat embedding retrievers \citep{schelb2026locisimiles}, while neural encoders reportedly help on paraphrased passages \citep{delaselle2026transcription}.
+Large decoder language models dip in retrieval and similarity scores at mid-depth, recovering near the top, while two embedding-trained decoders stay roughly flat before rising \citep{rizwan2026lexicality}.
+Corrections after training remove the mean and top principal components \citep{mu2018allbutthetop}, whiten to equalize variance \citep{su2021whitening}, or down-weight frequent tokens \citep{arora2017sif}.
+\citet{timkey2021rogue} apply them at every layer of four models, finding that outlier dimensions hide useful representations.
+Following them, we test for hidden retrieval signal with ABTT.
+Whitening beats zeroing outlier dimensions in a multilingual encoder \citep{haemmerl2023anisotropy}.
+Mean subtraction alone gives embedding models gains under one point \citep{ren2026meanbias}.
+Anisotropy corrections stop helping after fine-tuning \citep{rajaee2021finetuning}.
+Nearest-neighbor scores for detecting unfamiliar inputs depend on embedding geometry \citep{sun2022knnood}, which parallels our best-match routing.
+Word-based methods match or beat embedding retrievers on Latin text reuse \citep{schelb2026locisimiles}, while neural encoders reportedly help on paraphrases \citep{delaselle2026transcription}.
