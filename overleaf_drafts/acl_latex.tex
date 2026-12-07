@@ -111,7 +111,7 @@ This paper makes four contributions.
 (1)~A per-layer retrieval profile of T5 encoders, the first we know of, showing a mid-depth collapse that mean cosine misses, top-PC share flags and ABTT reverses (Section~\ref{sec:depth}).
 (2)~Controls showing that collapse tracks the T5 v1.1 layout and that high middle-layer top-PC share recurs on English text (Section~\ref{sec:models}).
 (3)~Evidence that about three directions hide the signal, with a token-level explanation in LaTa and none in mT5-base (Section~\ref{sec:localizing}).
-(4)~Measurements of ABTT's routing gains and limits against a character n-gram reference, repeated on a held-out second dataset whose labels are reviewer-confirmed model suggestions (Section~\ref{sec:routing}).
+(4)~Measurements of ABTT's routing gains and limits against a character n-gram reference, plus retrieval checks on a held-out second dataset whose labels are reviewer-confirmed model suggestions (Section~\ref{sec:routing}).
 We will release the frozen testbed, split, evaluation code and character n-gram reference scores after review; a sample of both datasets accompanies this submission as supplementary material.
 We locate and repair the collapse; why it tracks T5 v1.1 remains open.
 
@@ -140,11 +140,10 @@ Its witnesses are never added to the testbed, and no setting is chosen on them.
 \paragraph{Split.}
 \label{sec:setup}
 We divide the 1,705 testbed witnesses into 847 training and 858 test witnesses (Appendix~\ref{app:testbed_details}).
-Every fitted statistic (ABTT mean and components, token frequencies, n-gram vocabulary) and every main-text layer statistic is computed on the 847 training witnesses.
-Every label-based choice (layer, removed-component count $D$, routing threshold, dataset-2 post-processing, fine-tuning pairs) also comes from those 847 training witnesses.
-Every reported testbed score uses only the 858 test witnesses, so no evaluated witness informs any fit or choice.
-No Latin corpus outside CCL is used anywhere, and no corpus outside CCL enters any fit, choice or retrieval score.
-The only other fit uses other CCL text (the decretal excerpts, Appendix~\ref{app:external_abtt}) as a check; with enough components removed it restores every collapsed layer, yet routes worse.
+Every fitted statistic (ABTT mean and components, token frequencies, n-gram vocabulary) and every label-based choice (layer, removed-component count $D$, routing threshold, dataset-2 post-processing, fine-tuning pairs) behind the reported testbed and dataset-2 numbers comes from the 847 training witnesses.
+Main-text testbed layer statistics come from those 847 witnesses too, while reported testbed scores use only the 858 test witnesses, so no evaluated witness informs any fit or choice.
+Besides the English diagnostic (Section~\ref{sec:models}) and a check fit on other CCL decretal excerpts (Appendix~\ref{app:external_abtt}), no outside corpus is used, and no non-CCL text enters any fit, choice or retrieval score.
+That decretal fit restores every collapsed layer with enough components removed, yet routes worse.
 A \emph{same-source pair} is two witnesses from the same directory; a \emph{different-source pair} is two from different directories.
 Pairs form only within one half (565 training and 596 test same-source pairs), so training witnesses never enter test pairs.
 
@@ -162,7 +161,7 @@ Six of the eleven models in Table~\ref{tab:models} form the \emph{panel} (100 la
 The Latin LaTa \citep{lata2023card}, its Ancient Greek, Latin and English sibling PhilTa \citep{riemenschneider2023lata}, and mT5-base \citep{xue2021mt5} are raw T5 encoders not trained for similarity.
 LaBSE \citep{feng2022labse}, Qwen3-Embedding-0.6B \citep[Qwen3-0.6B;][]{qwen3embedding2025} and KaLM-mini \citep{kalm2025embedding} are embedding-trained.
 Five remaining raw models are T5-efficient-base and four controls (Section~\ref{sec:models}), namely encoder-only siblings LaBERTa \citep{laberta2023card} and PhilBERTa \citep{riemenschneider2023lata} plus English T5-v1.1-base \citep{t5v11release} and T5-base \citep{raffel2020t5}.
-We mean-pool every block's hidden states, skipping padding and empty-decoding tokens (such as SentencePiece's standalone word-boundary marker) while keeping punctuation and special tokens like \texttt{</s>}.
+We mean-pool every block's hidden states, skipping padding and tokens that decode to no text (such as SentencePiece's standalone word-boundary marker) while keeping punctuation and special tokens like \texttt{</s>}.
 Table~\ref{tab:all_models} lists all thirteen models, adding Sentence-T5 \citep{ni2022sentencet5} and SPhilBERTa \citep{riemenschneider2023sphilberta}; a fourteenth, Qwen3-Embedding-8B \citep[Qwen3-8B;][]{qwen3embedding2025}, appears on dataset~2 only.
 
 \paragraph{Post-processing.}
@@ -233,7 +232,7 @@ T5-base and T5-v1.1-base share their tokenizer, span-corruption objective (predi
 On Latin, T5-v1.1-base drops to 0.489 AUROC at layer~2, and layers 2 to 11 collapse.
 T5-base stays at or above 0.816 at every layer (peak top-PC share 0.545).
 They differ in layout and training mix; T5-base was also trained on supervised tasks \citep{raffel2020t5}.
-To separate layout from supervised training, T5-efficient-base \citep{tay2022scale} keeps T5-base's layout while training on C4 alone without dropout, on about 30 times fewer tokens.
+To separate layout from supervised training, we test T5-efficient-base \citep{tay2022scale}, which keeps T5-base's layout yet was pretrained on C4 alone without dropout on about 30 times fewer tokens.
 At that budget it avoids collapse, with lowest AUROC (0.736) and peak top-PC share (0.627) at layer~11 (Table~\ref{tab:all_models}).
 ABTT lifts all 60 layers of the four controls and T5-efficient-base to at least 0.927 AUROC, yet nine (seven in T5-v1.1-base) stay below the panel's 0.962 to 0.987 band (Table~\ref{tab:d2_controls_abtt}).
 
@@ -360,7 +359,7 @@ To check uncorrected layers, use top-PC share rather than mean cosine.
 In our models, mean cosine was high at some collapsed layers and low at some healthy ones.
 Every collapsed pretrained layer reached at least 0.76 top-PC share (Section~\ref{sec:depth}), though we have not validated 0.76 as a cutoff on other models.
 Healthy layers also reach a high share, and top-PC share does not rank collapsed layers by AUROC.
-Choosing a layer still needs a training-split metric, such as training AUROC.
+Choosing a layer still needs a training-split metric like training AUROC.
 
 Why models with the T5 v1.1 layout collapse remains open.
 Gated feed-forward blocks are reported to amplify outlier activations in decoder language models \citep{fishman2025fp8,yang2025activationspikes}, yet the original T5 also has large outliers \citep{zhao2025outlier}.
@@ -869,7 +868,7 @@ A reviewer picked the directory sharing the witness's source.
 If none of the ten matched, the reviewer could say so and optionally type the source's key.
 The project director can also record a final answer that settles a witness.
 Dataset~2 is the 1 December 2026 review snapshot, with 2,237 witnesses reviewed, yielding 662 with one agreed key, 66 with conflicting keys, and 1,509 with none.
-We exclude the 66 conflicting witnesses and the 1,509 judged ``none of the ten'' because confirming no testbed source would require checking all 840 directories manually.
+We exclude the 66 conflicting witnesses because reviewers named different keys, and we exclude the 1,509 judged ``none of the ten'' because confirming no testbed source would require checking all 840 directories manually.
 All 662 agreed keys came from a candidate list, with none typed in or set by a final answer.
 Most lists came from mT5-base with SIF+ABTT at the layer deployed in the tool.
 Of those 662 witnesses, 603 were judged on mT5-base lists alone, and 59 on lists from another panel encoder or more than one.
