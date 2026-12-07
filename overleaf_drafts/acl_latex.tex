@@ -586,7 +586,7 @@ It stays below ABTT at every collapsed layer.
 This appendix supports Section~\ref{sec:models}.
 Table~\ref{tab:all_models} extends Table~\ref{tab:models} by adding two embedding-trained models, Sentence-T5 \citep{ni2022sentencet5} and SPhilBERTa \citep{riemenschneider2023sphilberta}.
 Neither collapses.
-It also lists each checkpoint's feed-forward type and width, whether input and output embeddings share weights (tied), lowest effective rank, and range of mean pairwise cosine.
+The expanded table also lists each checkpoint's feed-forward type and width, whether input and output embeddings share weights (tied), lowest effective rank, and range of mean pairwise cosine.
 Each of the thirteen checkpoints has at most 0.6B parameters, while Qwen3-8B, a fourteenth checkpoint used on dataset~2 only, has 8B.
 All fourteen carry the Apache 2.0 license according to their Hugging Face model cards.
 Below we report the measurements behind the sibling pairs, T5-base against T5-v1.1-base and T5-efficient-base, ABTT on the controls, the English check, and fine-tuned LaTa.
@@ -599,18 +599,20 @@ Table~\ref{tab:d2_controls_abtt} gives per-layer ranking AUROC for the two encod
 LaBERTa rises from 0.826 at layer 1 to 0.910 at layer 12, and PhilBERTa stays between 0.883 and 0.923.\footnote{PhilBERTa's published tokenizer adds no start or end tokens, so the two whitespace-only witnesses pool to zero vectors. Scoring without them changes no AUROC by more than 0.0003.}
 Effective rank drops to 1.36 in LaTa and 1.81 in PhilTa, but stays at least 57.87 in LaBERTa and 82.12 in PhilBERTa (Table~\ref{tab:all_models}).
 Several design choices differ together within each pair.
-Each T5 model is the encoder of an encoder-decoder pretrained with span corruption (predicting masked spans), while its sibling is a RoBERTa-style encoder pretrained with masked language modeling (predicting single masked tokens) \citep{riemenschneider2023lata}.
+Each T5 model is the encoder of an encoder-decoder pretrained with span corruption (predicting masked spans), while its sibling is a RoBERTa-style encoder pretrained with masked language modeling (predicting individual masked tokens) \citep{riemenschneider2023lata}.
 Their tokenizers differ too, SentencePiece versus byte-level BPE (byte-pair encoding), so different tokens enter mean pooling.
 By their checkpoint configurations, the T5 models also use relative position biases, a gated-GELU feed-forward block, and untied embeddings, while the siblings use learned absolute position embeddings, a GELU feed-forward block, and tied embeddings.
 
 \paragraph{T5-base and T5-v1.1-base.}
-These two checkpoints share their depth, width, and tokenizer, splitting the Latin corpus identically, along with span corruption, relative position biases, and pre-layer RMS (root-mean-square) normalization \citep{raffel2020t5,t5v11release}.
+These two checkpoints share their depth, width, tokenizer, span corruption, relative position biases, and pre-layer RMS (root-mean-square) normalization \citep{raffel2020t5,t5v11release}.
+Their shared tokenizer splits the Latin corpus the same way.
 They differ in feed-forward block (ReLU with inner width 3072 versus gated GELU with 2048), embedding tying, and pretraining.
 T5-base was pretrained with dropout on C4 plus supervised tasks \citep{raffel2020t5}, while T5-v1.1-base was pretrained on C4 alone.
 The release notes for T5-v1.1-base say pretraining omitted dropout \citep{t5v11release}, though its released configuration sets dropout to 0.1.
 Either way, dropout cannot be the difference because PhilTa was also pretrained with dropout \citep{riemenschneider2023lata}.
 T5-base shows a milder version of the mid-depth pattern.
-At layer 8, its top-PC share reaches 0.545 and effective rank falls to 14.85, yet AUROC stays between 0.816 and 0.864.
+At layer 8, its top-PC share reaches 0.545 and effective rank falls to 14.85.
+Across all layers, however, its AUROC stays between 0.816 and 0.864.
 T5-v1.1-base recovers only partly at its last layer, reaching 0.772.
 A third checkpoint, T5-efficient-base \citep{tay2022scale}, matches T5-base's ReLU block (inner width 3072), tied embeddings, vocabulary, depth, and width, while matching T5-v1.1-base's C4-only data.
 By its released training configuration, it was pretrained without dropout for 524,288 steps of 65,536 tokens, roughly 1/30 as many tokens as either T5-base or T5-v1.1-base.
@@ -629,7 +631,7 @@ Figure~\ref{fig:gen_geometry} shows the label-free check from Section~\ref{sec:m
 The English sample comes from public-domain US court opinions in the Caselaw Access Project \citep{cap2024}, via the Common Pile \citep{kandpal2025commonpile}, where every sampled document is marked public domain.
 Legal prose is the closest openly licensed English writing style to canon law.
 Each non-empty Latin passage pairs with one English passage from a distinct opinion, and the two empty Latin files pair with empty ones.
-To build an English passage, we start at a random sentence in the body text and take whole words until its mT5 token count falls within $\max(2, 3\%)$ tokens of its partner, inheriting that partner's split.
+The English passage is a run of whole words from a random sentence start in the body text, with an mT5 token count within $\max(2, 3\%)$ tokens of its partner's, and it inherits that partner's split.
 Both sets then share the same mT5 length distribution (median 98 tokens).
 That match holds only under mT5's tokenizer.
 Under PhilTa's tokenizer English passages are about 40 percent longer, and under T5-v1.1's English-only tokenizer Latin passages are about 55 percent longer.
@@ -706,7 +708,7 @@ At collapsed layers, the removed subspace holds a median 99\% of centered varian
 As a dimension-matched control, the next ten components alone reach median AUROC 0.919 at those layers (Table~\ref{tab:e3_subspace_split}).
 Across the 74 healthy panel layers, the removed subspace still ranks at 0.736 to 0.937, so ABTT discards some signal.
 Even so, at all 36 layers of the three pretrained T5 encoders, removed directions rank below the next $D$ components.
-Contrastive fine-tuning reverses this at LaTa's last layer, lifting the top ten directions from below the next ten (0.868 versus 0.907) to above them (0.953 versus 0.900), matching \citet{rajaee2021finetuning}.
+Contrastive fine-tuning reverses this at LaTa's last layer, lifting the top ten directions from below the next ten (0.868 versus 0.907) to above them (0.953 versus 0.900), consistent with \citet{rajaee2021finetuning}.
 
 \input{tables/e3_subspace_split}
 
@@ -717,9 +719,10 @@ Table~\ref{tab:e2_token_audit} gives the token audit at each model's lowest-AURO
 Its pooling columns compare mean pooling against four variants that drop special tokens, apply SIF weights while keeping special tokens, apply SIF with training-only frequencies (which also drops special tokens), or drop the 100 most frequent training tokens.
 The ablation column drops the $m$ token types contributing most to the top principal components before pooling, for $m$ from 1 to 100 under either of two token rankings.
 Its control averages five random sets of other types, sampled in proportion to training count until covering at least as many training tokens as the dropped types.
-To test whether token identity alone sets a passage's score on the first component, the token-mix columns assign each token type its average training contribution along that direction and measure how much test score variance that average explains.
+To test whether token identity alone sets a passage's score on the first component, the token-mix columns average each token type's mean training contribution over a test passage's tokens and measure how much of the actual test score variance those estimates explain.
 We compare this against 20 random directions orthogonal (perpendicular) to the top ten principal components.
-Group shares partition the first component's score variance across special tokens, the 100 most frequent tokens, and all other tokens via each group's covariance with the total score, while $|\rho|$ is that score's absolute Spearman correlation with log token count.
+Group shares split the first component's score variance across special tokens, the 100 most frequent tokens, and all other tokens via each group's covariance with the total score (how much the two vary together).
+Finally, $|\rho|$ is that score's absolute Spearman rank correlation with log token count.
 In LaTa, this per-type token mix explains a median 0.985 of test score variance versus 0.18 for random directions.
 For PhilTa it explains a median 0.42, and dropping the top 3, 10, and 30 types restores 1, 8, and all 9 of its collapsed layers on test passages.
 Choosing the ranking and $m$ per layer on training AUROC restores every collapsed layer of both models (test medians 0.926 for LaTa and 0.928 for PhilTa, minima 0.921 and 0.908).
@@ -732,18 +735,19 @@ In mT5-base, the token mix explains a median 0.066 versus 0.160 for random direc
 This appendix provides the bootstrap intervals behind Table~\ref{tab:headline} and the routing checks cited in Section~\ref{sec:routing}.
 
 \paragraph{Intervals.}
-Each bootstrap replicate samples 514 test directories with replacement ($B=10{,}000$, seed 233).
+Each bootstrap resample draws 514 test directories with replacement, so a directory can be drawn more than once ($B=10{,}000$, seed 233).
 A drawn directory keeps all of its files and pairs.
 When a directory is drawn $c$ times, its files and within-directory pairs get weight $c$, and its pairs with another directory drawn $c'$ times get weight $cc'$.
 Two copies of one directory are never paired.
-The layer, threshold, ABTT components, $D$, and SIF weights stay fit on the training split, and scores are computed once on the full test set, so a replicate only reweights test pairs and files.
-We report 95\% percentile intervals, recomputing both cells on each replicate for paired differences.
+The layer, threshold, ABTT components, $D$, and SIF weights stay fit on the training split, and scores are computed once on the full test set, so each resample only reweights test pairs and files.
+We report the middle 95\% of resample results as the interval, and for each paired difference we evaluate both settings on the same resample.
 Before resampling, every cell was recomputed with the paper's evaluation code and matched its printed value.
 Table~\ref{tab:headline_ci} lists every cell and Table~\ref{tab:headline_ci_diffs} lists the contrasts quoted in Section~\ref{sec:routing}.
 
 \paragraph{Routing checks.}
 Table~\ref{tab:pq_routing} reports five checks at the headline routing cells of the three embedding-trained encoders.
-Two checks test the threshold, reporting existing-versus-new AUROC from each witness's maximum cosine (no threshold) and the assignment-accuracy gain from replacing the training threshold with the best test one.
+First, it reports existing-versus-new AUROC from each test witness's maximum cosine, measuring separation without setting a threshold.
+Second, it measures the assignment-accuracy gain from replacing the training threshold with the best test threshold.
 Hubness is measured by the skewness of the 10-occurrence distribution \citep{radovanovic2010hubs}, counting how often each witness falls among another witness's 10 nearest neighbors.
 The table also reports centering alone ($D=0$) and assignment accuracy using $\tau$ refit as the exact best-F1 threshold over all training pair scores.
 
@@ -751,7 +755,7 @@ The table also reports centering alone ($D=0$) and assignment accuracy using $\t
 \label{app:routing_no_threshold}
 For each of the three embedding-trained encoders, we compare the ABTT cell with the baseline cell, each at its own train-selected routing layer, using paired 95\% intervals.
 The existing-versus-new AUROC of each test witness's best-match cosine rises by 0.037 (0.021 to 0.055) for LaBSE, 0.055 (0.034 to 0.077) for Qwen3-0.6B, and 0.027 (0.012 to 0.043) for KaLM-mini.
-At baseline cells, the training threshold already lands within 1.0 point of the best test threshold.
+At baseline cells, assignment accuracy with the training threshold is already within 1.0 percentage point of accuracy with the best test threshold.
 Even with each cell using its best test threshold, ABTT still raises assignment accuracy by 7.0 points (4.2 to 9.3) for LaBSE, 8.9 (6.1 to 11.7) for Qwen3-0.6B, and 4.4 (2.2 to 6.8) for KaLM-mini.
 Skewness of the 10-occurrence distribution lies between 2.0 and 2.5 at baseline and drops to between 0.6 and 1.1 after ABTT (Table~\ref{tab:pq_routing}).
 We report this drop in hubness as an observation without testing whether it is a cause.
