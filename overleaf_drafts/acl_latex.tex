@@ -518,7 +518,8 @@ Both gaps need labels, while effective rank, top-PC share, and mean pairwise cos
 Our mean pairwise cosine averages over all pairs of pooled witnesses, adapting the word-level statistic of \citet{ethayarajh2019contextual}, which uses random pairs.
 
 \paragraph{SIF.}
-Smooth Inverse Frequency \citep[SIF;][]{arora2017sif} multiplies each token vector by $a/(a+p(w))$ before pooling, where $a=10^{-3}$ and $p(w)$ is the fraction of training tokens equal to $w$.
+Smooth Inverse Frequency \citep[SIF;][]{arora2017sif} multiplies each token vector by $a/(a+p(w))$ before pooling, with $a=10^{-3}$.
+Here $p(w)$ is the fraction equal to $w$ among non-special training tokens kept by the pooling filter.
 Frequent tokens receive smaller weights, and special tokens such as the end-of-sequence token \texttt{</s>} receive weight zero.
 We apply only this token weighting and omit SIF's own common-component removal.
 SIF+ABTT applies SIF weighting followed by ABTT.
