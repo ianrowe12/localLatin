@@ -261,110 +261,115 @@ Peak top-PC share barely moves (0.952 to 0.945; Table~\ref{tab:ft_lata_layerwise
 \section{Localizing the Collapse}
 \label{sec:localizing}
 
-In the collapsed layers about three principal directions mask the retrieval signal.
+In collapsed layers, about three principal directions mask the retrieval signal.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_localize}
-\caption{Test ranking AUROC at the 26 collapsed layers of LaTa (10 layers), PhilTa (9) and mT5-base (7). Lines and bands: median and range per model; dashed line: AUROC 0.90; gray line: chance. (a)~Zeroing the $k$ coordinates of largest mean absolute value: no layer passes 0.90 by $k=10$ (vertical line). (b)~Removing the top $D$ principal components (ticks evenly spaced, $D$ values not): from $D=3$ every layer passes 0.90.}
+\caption{Test ranking AUROC at the 26 collapsed layers of LaTa (10 layers), PhilTa (9) and mT5-base (7). Curves and bands show model median and range, the dashed line marks 0.90 and the gray line marks chance. In (a), zeroing the $k$ largest coordinates by mean absolute value lifts no layer past 0.90 by $k=10$ (vertical line). In (b), removing the top $D$ principal components (evenly spaced ticks, uneven $D$) lifts every layer past 0.90 from $D=3$.}
 \label{fig:localize}
 \end{figure*}
 
-We run each test at the 26 collapsed layers, fit every intervention on training embeddings, and read test ranking AUROC; a layer counts as restored at 0.90 or above (further tables and controls in Appendix~\ref{app:localizing}).
+We test all 26 collapsed layers, fit every change on training embeddings, and score test ranking AUROC.
+A layer counts as restored at 0.90 or above (full tables and controls in Appendix~\ref{app:localizing}).
 
 \paragraph{Zeroing the ten largest coordinates restores no collapsed layer.}
-Outlier coordinates dominate cosine similarity in pretrained transformers, and zeroing them can improve pooled similarity \citep{timkey2021rogue,luo2021positional}.
-In our encoders, zeroing up to ten coordinates, ranked on training embeddings by variance or by mean absolute value, restores none of the 26, and the best layer reaches 0.794 (Figure~\ref{fig:localize}a).
-The dominant direction loads mostly on these coordinates: the ten of highest variance carry a median 92\% of its squared loading.
-Yet after zeroing them, its remainder still holds a median 72\% of the remaining variance and keeps the layer collapsed.
-Zeroing far more coordinates does restore LaTa and PhilTa.
-Ranked by variance, recovery starts at 50 coordinates, and their 19 collapsed layers all recover by 300 (by 400 under the mean-absolute-value ranking of Figure~\ref{fig:localize}a).
+Outlier coordinates (very large vector entries) dominate cosine similarity in pretrained transformers, and zeroing them can improve pooled embeddings \citep{timkey2021rogue,luo2021positional}.
+We rank coordinates on training embeddings by variance or mean absolute value.
+Zeroing up to ten restores none of the 26 collapsed layers, with the best reaching 0.794 (Figure~\ref{fig:localize}a).
+The ten highest-variance coordinates account for a median 92\% of the sum of squared entries in the first principal component.
+After we zero them, the rest of that direction still holds a median 72\% of the remaining variance and keeps the layer collapsed.
+Zeroing many more coordinates does restore LaTa and PhilTa.
+Under the variance ranking, recovery starts at 50 coordinates, and all 19 of their collapsed layers recover by 300 (400 under mean absolute value, Figure~\ref{fig:localize}a).
 No mT5-base layer recovers even at 400.
 Outlier coordinates alone do not explain the collapse.
 
 \paragraph{Removing three directions restores every collapsed layer.}
-ABTT removes whole directions instead of coordinates, so we vary the number $D$ of principal components it removes (Figure~\ref{fig:localize}b).
-Centering alone ($D=0$) does not help: the median AUROC over the collapsed layers falls from 0.541 to 0.503.
-At these layers the first component holds a median 94\% of the centered training variance.
-It is not mainly a passage-length direction: $|\rho| \le 0.44$ with log token count at all 26 layers.
-Removing it alone recovers a median 45\% of the AUROC gain from removing ten components, and 80\% or more at only one of the 26 layers.
-Removing three components brings all 26 layers to 0.914 or above.
-mT5-base keeps improving up to ten components (median 0.934 at three, 0.978 at ten).
-The ten removed components rank at 0.489, the next ten at 0.919, and the retained subspace at 0.977 (Table~\ref{tab:e3_subspace_split}).
-At these layers the signal lies outside the removed directions.
+ABTT removes whole directions, so we vary the number $D$ of principal components removed (Figure~\ref{fig:localize}b).
+Subtracting the training mean alone ($D=0$, centering) drops median AUROC across collapsed layers from 0.541 to 0.503.
+Here the first component holds a median 94\% of the centered training variance.
+Its Spearman correlation with log token count stays at $|\rho| \le 0.44$ at all 26 layers, so it does not mainly track length.
+Removing it alone recovers a median 45\% of the ten-component gain, reaching 80\% or more at only one of the 26 layers.
+With three components removed, all 26 layers reach 0.914 or above.
+mT5-base keeps improving up to ten components, from median 0.934 at three to 0.978 at ten.
+Median AUROC is 0.489 on the ten removed components, 0.919 on the next ten, and 0.977 on the retained subspace (Table~\ref{tab:e3_subspace_split}).
+At these layers, the retrieval signal sits outside the removed directions.
 
 \paragraph{In LaTa, three token types feed the removed directions.}
-A pooled vector is the mean of its token vectors.
-If a few token types have large values along the removed directions, they could dominate each witness's position along those directions.
-We rank token types by their share of the variance of training-witness scores on the top three components, then pool without the top $m$ types, for $m$ up to 100.
-In LaTa, $m=3$ suffices.
-Pooling without the comma, the period and \texttt{</s>} drops 11\% of the test tokens and restores all 10 collapsed layers (median 0.919).
-Random token types of the same training share leave the median at 0.500.
-LaBERTa also pools commas, periods and \texttt{</s>} and does not collapse (Section~\ref{sec:models}), so these tokens carry the mask without causing it.
+Each witness embedding averages its token vectors, so a few token types with large values along the removed directions can dominate each witness along them.
+We rank token types by their share of variance in training-witness projections onto the top three components, then mean-pool without the top $m$ types, up to $m=100$.
+In LaTa, $m=3$ is enough.
+Leaving out the comma, the period and the end-of-sequence token \texttt{</s>} drops 11\% of test tokens and restores all 10 collapsed layers (median 0.919).
+Random token types covering the same share of training tokens leave the median at 0.500.
+LaBERTa also pools commas, periods and \texttt{</s>} without collapsing (Section~\ref{sec:models}), so these tokens carry LaTa's mask without causing collapse.
 PhilTa needs more types.
-Dropping its top 30, about a third of its tokens, restores all 9 of its collapsed layers.
-Choosing the token ranking and $m$ per layer on training AUROC also restores every collapsed layer of both models (test medians 0.926 for LaTa and 0.928 for PhilTa).
+Dropping its top 30 types, about a third of its tokens, restores all 9 collapsed layers.
+Choosing the token ranking and $m$ per layer on training AUROC restores every collapsed layer of both models (test medians 0.926 for LaTa and 0.928 for PhilTa).
 
-\paragraph{In mT5-base, dropping token types restores no collapsed layer.}
-Dropping up to 100 token types, ranked the same way, restores none of its 7 collapsed layers, the best reaching 0.748.
-Coordinate zeroing does not repair mT5-base either, but removing three to ten directions does.
-Its mask is spread over many coordinates and token types, and we have no token-level account of it.
+\paragraph{Dropping token types restores no collapsed layer in mT5-base.}
+Using the same ranking, excluding up to 100 token types restores none of mT5-base's 7 collapsed layers (best 0.748).
+Coordinate zeroing fails here too, while removing three to ten principal components restores all seven.
+Its mask spreads across many coordinates and token types, and we have no token-level explanation for it.
 
 \section{Routing and Limits}
 \label{sec:routing}
 
-After ABTT the six frozen encoders route about equally well at their train-selected layers, and none beats a character n-gram reference, on the testbed or on dataset~2.
+After ABTT, the six frozen encoders (no fine-tuning) route about equally well at their train-selected layers, and none beats a character n-gram reference on the testbed or dataset~2.
 
 Of the 858 test witnesses, 535 have a same-source partner in test (\emph{existing}) and 323 do not (\emph{new}).
-Each test witness is routed against all other test witnesses, and a directory scores it by its highest cosine with any other member.
-A pseudo-directory \texttt{NEW} scores a fixed threshold $\tau$, chosen to maximize training F1 at separating same-source from different-source pairs, and the witness goes to the highest-scoring directory.
-DirAcc@1 counts a decision as correct if it names the labeled directory, or \texttt{NEW} for a new witness.
-Assignment accuracy scores only the existing-versus-new decision; always answering existing scores 62.4\%.
-Each headline number reads a model at its \emph{train-selected} layer: the one of highest training AUROC for ranking, or of highest training DirAcc@1 for routing (Table~\ref{tab:selected_layers}).
-Our \emph{character n-gram reference}, TF-IDF over character 3--5-grams fit on training witnesses, reaches 0.987 AUROC and 89.9 DirAcc@1 (Table~\ref{tab:headline_ci}).
+We route each test witness against all others, scoring each directory by its highest cosine with any other member.
+An extra option \texttt{NEW} takes a fixed threshold $\tau$, chosen on training pairs to maximize F1 for separating same-source from different-source pairs.
+Each witness goes to the highest-scoring option.
+DirAcc@1 counts a decision as correct if it picks an existing witness's labeled directory, or \texttt{NEW} for a new witness.
+Assignment accuracy checks only the existing-versus-new choice, where always predicting existing scores 62.4\%.
+Each headline score uses a model's \emph{train-selected} layer, which has the highest training AUROC for ranking or training DirAcc@1 for routing (Table~\ref{tab:selected_layers}).
+Our \emph{character n-gram reference}, TF-IDF over character n-grams of length 3 to 5 fit on training witnesses, reaches 0.987 AUROC and 89.9 DirAcc@1 (Table~\ref{tab:headline_ci}).
 
 \input{tables/headline_main}
 
-\paragraph{After the projection, routing converges across the six encoders.}
-At the train-selected layers of Table~\ref{tab:headline}, the DirAcc@1 spread across the six encoders falls from 39.3 points without correction (95\% CI 34.6 to 43.7) to 3.3 after ABTT (1.8 to 6.0).
-Uncorrected, they run from 46.6 (mT5-base) to 85.9 (KaLM-mini); after ABTT, from 86.1 to 89.4.
-Every encoder's routing gain has a bootstrap interval excluding zero, from 3.5 points for KaLM-mini (1.0 to 6.0) to 41.8 for mT5-base (Table~\ref{tab:headline_ci_diffs}).
+\paragraph{After ABTT, routing scores converge across all six encoders.}
+At the train-selected layers in Table~\ref{tab:headline}, the DirAcc@1 spread across the six encoders falls from 39.3 points uncorrected (95\% bootstrap confidence interval 34.6 to 43.7) to 3.3 after ABTT (1.8 to 6.0).
+Uncorrected scores span 46.6 (mT5-base) to 85.9 (KaLM-mini), and ABTT narrows them to 86.1 to 89.4.
+Every encoder's routing gain has an interval excluding zero, from 3.5 points for KaLM-mini (1.0 to 6.0) to 41.8 for mT5-base (Table~\ref{tab:headline_ci_diffs}).
 
 \needspace{3\baselineskip}
 \paragraph{For the embedding-trained encoders, the routing gain does not depend on the threshold.}
-LaBSE, Qwen3-0.6B and KaLM-mini already rank well without correction (AUROC 0.956 to 0.972), yet ABTT raises their DirAcc@1 by 7.0, 9.1 and 3.5 points, a gain that cannot come from a ranking repair.
-To check that the gain does not come from a better-placed threshold $\tau$, we also score the existing-versus-new decision without one, as the AUROC of each test witness's best-match cosine for existing against new witnesses.
-ABTT raises it by 0.037 for LaBSE, 0.055 for Qwen3-0.6B and 0.027 for KaLM-mini, and every paired interval excludes zero (Appendix~\ref{app:routing_no_threshold}, Table~\ref{tab:pq_routing}).
-ABTT's gain in assignment accuracy also holds at each setting's best test threshold and under a finer threshold grid (Appendix~\ref{app:ci_pq}).
-For these three encoders, centering alone ($D=0$) scores 12 to 26 points lower in assignment accuracy than ABTT at the same layer (Table~\ref{tab:headline_ci_diffs}).
+LaBSE, Qwen3-0.6B and KaLM-mini already rank well without correction (AUROC 0.956 to 0.972), yet ABTT lifts their DirAcc@1 by 7.0, 9.1 and 3.5 points.
+That gain cannot come from repairing a collapsed ranking.
+To check whether this reflects only a better threshold $\tau$, we also score existing-versus-new separation without a threshold.
+For each test witness, we take its highest cosine to any other test witness and compute the AUROC for existing versus new.
+ABTT raises this score by 0.037 for LaBSE, 0.055 for Qwen3-0.6B and 0.027 for KaLM-mini, every paired interval excluding zero (Appendix~\ref{app:routing_no_threshold}, Table~\ref{tab:pq_routing}).
+Its assignment-accuracy gain also holds at each setting's best test threshold and on a finer grid (Appendix~\ref{app:ci_pq}).
+At the same layer, centering alone ($D=0$) scores 12 to 26 points below ABTT in assignment accuracy for all three (Table~\ref{tab:headline_ci_diffs}).
 We do not test what in the removed components produces this gain.
 
 \paragraph{No frozen encoder at its train-selected layer beats a character n-gram reference.}
-The best ABTT results in Table~\ref{tab:headline} tie the reference: LaBSE ranks at 0.987, and Qwen3-0.6B and KaLM-mini route at 89.4, with every difference interval including zero.
-Two ranking cells fall below it with intervals excluding zero, LaTa and Qwen3-0.6B (by 0.016 and 0.014 AUROC); mT5-base falls 0.012 below, its interval touching zero (0.000 to 0.027).
-LaTa's routing cell falls 3.7 points below it (Table~\ref{tab:headline_ci_diffs}).
+The best ABTT scores in Table~\ref{tab:headline} tie the reference.
+LaBSE ranks at 0.987, and Qwen3-0.6B and KaLM-mini route at 89.4, every difference interval including zero.
+In ranking, LaTa and Qwen3-0.6B trail by 0.016 and 0.014 AUROC (intervals excluding zero), and mT5-base trails by 0.012, its interval touching zero (0.000 to 0.027).
+For routing, only LaTa trails with an interval excluding zero, by 3.7 points (Table~\ref{tab:headline_ci_diffs}).
 
-\paragraph{Fine-tuning Qwen3-0.6B and KaLM-mini adds about two routing points over the projection.}
-As a supervised reference, we fine-tune LaTa, Qwen3-0.6B and KaLM-mini contrastively on 499 training pairs (Appendix~\ref{app:reference_systems}).
-For routing, fine-tuning plus ABTT beats zero-shot ABTT by 1.8 points for Qwen3-0.6B (92.3 against 90.5) and by 2.1 for KaLM-mini (93.0 against 90.9); on LaTa the two tie at 87.7.
-These are means over five reseedings, each of which redraws the query and reference witnesses (Table~\ref{tab:finetune_ceiling}).
-In the single-split cells of Table~\ref{tab:headline} the gains are 2.0 and 3.1 points (only KaLM-mini's interval excludes zero), and LaTa falls 0.9.
-These fine-tuned results are optimistic, since 206 of the 535 existing test witnesses (38.5\%) belong to a directory that also supplied a training pair.
-Fine-tuned Qwen3-0.6B and KaLM-mini rank above the n-gram reference in point estimate (0.996 and 0.997 AUROC).
-After fine-tuning, ABTT no longer helps ranking: AUROC falls slightly in point estimate in all three models (by 0.002 to 0.014; every interval includes zero), in line with \citet{rajaee2021finetuning}.
+\paragraph{Fine-tuning Qwen3-0.6B and KaLM-mini adds about two routing points over ABTT.}
+As a supervised reference, we contrastively fine-tune LaTa, Qwen3-0.6B and KaLM-mini on 499 same-source training pairs (Appendix~\ref{app:reference_systems}).
+For routing, fine-tuning plus ABTT beats frozen ABTT by 1.8 points on Qwen3-0.6B (92.3 versus 90.5) and 2.1 on KaLM-mini (93.0 versus 90.9), while LaTa ties at 87.7.
+These are means over five reseedings that redraw which test witnesses act as queries and references (Table~\ref{tab:finetune_ceiling}).
+In the single run of Table~\ref{tab:headline}, the gains are 2.0 and 3.1 points (only KaLM-mini's interval excludes zero), and LaTa drops 0.9.
+These fine-tuned scores are optimistic because 206 of the 535 existing test witnesses (38.5\%) belong to directories that also supplied a training pair.
+On ranking, fine-tuned Qwen3-0.6B and KaLM-mini score above the n-gram reference in point estimate (0.996 and 0.997 AUROC).
+After fine-tuning, ABTT no longer helps ranking and lowers AUROC slightly in point estimate for all three models (by 0.002 to 0.014, every interval including zero), matching \citet{rajaee2021finetuning}.
 
 \input{tables/dataset2_headline_main}
 
 \paragraph{On held-out dataset~2, post-processing again helps and no encoder beats the n-gram reference.}
-On dataset~2 (Section~\ref{sec:dataset2}; Table~\ref{tab:dataset2_headline}), acc@1 ranks the 840 directories with no \texttt{NEW} option, so it is not comparable with DirAcc@1.
-The train-best post-processing raises acc@1 by 5 to 10 points for LaTa, PhilTa, LaBSE, Qwen3-0.6B and KaLM-mini, and by 30 for mT5-base, each paired interval excluding zero (Table~\ref{tab:dataset2_headline_ci_diffs}).
+On dataset~2 (Section~\ref{sec:dataset2}; Table~\ref{tab:dataset2_headline}), acc@1 ranks all 840 directories with no \texttt{NEW} option, so it is not comparable with DirAcc@1.
+Training-selected post-processing (Train-best) lifts acc@1 over mean-pooled Base by 5 to 10 points for LaTa, PhilTa, LaBSE, Qwen3-0.6B and KaLM-mini, and by 30 for mT5-base, every paired interval excluding zero (Table~\ref{tab:dataset2_headline_ci_diffs}).
 Qwen3-8B, whose train-best method pools the last token, gains nothing.
-ABTT on mean pooling raises acc@1 over Base for all seven encoders, by 3.6 to 8.6 points, Qwen3-8B included (4.2), and by 31.3 for mT5-base, each paired interval excluding zero.
+Mean-pooled ABTT raises acc@1 over Base for all seven encoders, by 3.6 to 8.6 points including Qwen3-8B (4.2), and by 31.3 for mT5-base, every paired interval excluding zero.
 The character n-gram reference reaches 95.5 acc@1, and no encoder setting beats it.
-With their train-best methods, PhilTa is 0.3 points above it and LaTa 1.4 below, both intervals including zero; the other five fall below it with intervals excluding zero.
-With ABTT, three encoders tie it and four fall below it.
-mT5-base, the label source, supplied most of the candidate lists, so its row is not an independent test (Limitations).
-By depth, uncorrected LaTa, PhilTa and mT5-base fall at the same middle layers as on the testbed, and ABTT lifts those layers (Figure~\ref{fig:dataset2_depth}).
+Under Train-best, PhilTa sits 0.3 points above it and LaTa 1.4 below (both intervals include zero), while the other five fall below (intervals excluding zero).
+With ABTT, three encoders tie it and four fall below.
+Because mT5-base (the label source) supplied most reviewer candidate lists, its row is not an independent test (Limitations).
+Across layers, uncorrected LaTa, PhilTa and mT5-base drop at the same middle layers as on the testbed, and ABTT lifts them (Figure~\ref{fig:dataset2_depth}).
 
 \section{Discussion}
 \label{sec:discussion}
