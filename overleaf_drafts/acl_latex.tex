@@ -68,7 +68,7 @@ Removing the mean and top principal components (fit on the training split) lifts
 T5-v1.1-base collapses too; all four collapsing encoders share the T5 v1.1 layout.
 Encoder-only models pretrained on the same text do not collapse, nor do two models with the original T5 layout.
 Removing about three principal directions restores every collapsed layer, while zeroing the ten largest coordinates restores none.
-After this step, all six encoders route witnesses to their source or to ``new'' about equally well, yet without fine-tuning none beats a character n-gram reference at its training-selected layer.
+With the training-selected correction, all six encoders route witnesses to their source or to ``new'' about equally well, yet without fine-tuning none beats a character n-gram reference at its training-selected layer.
 \end{abstract}
 
 \section{Introduction}
