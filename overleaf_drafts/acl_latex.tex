@@ -273,7 +273,7 @@ A layer counts as restored at 0.90 or above (full tables and controls in Appendi
 Outlier coordinates (very large vector entries) dominate cosine similarity in pretrained transformers, and zeroing them can improve pooled embeddings \citep{timkey2021rogue,luo2021positional}.
 We rank coordinates on training embeddings by variance or mean absolute value.
 Zeroing up to ten restores none of the 26 collapsed layers, with the best reaching 0.794 (Figure~\ref{fig:localize}a).
-The first principal component concentrates on them, with the ten highest-variance coordinates holding a median 92\% of its squared entries.
+The ten highest-variance coordinates account for a median 92\% of the sum of squared entries in the first principal component.
 After we zero them, the rest of that direction still holds a median 72\% of the remaining variance and keeps the layer collapsed.
 Zeroing many more coordinates does restore LaTa and PhilTa.
 Under the variance ranking, recovery starts at 50 coordinates, and all 19 of their collapsed layers recover by 300 (400 under mean absolute value, Figure~\ref{fig:localize}a).
@@ -304,8 +304,8 @@ Choosing the token ranking and $m$ per layer on training AUROC restores every co
 
 \paragraph{Dropping token types restores no collapsed layer in mT5-base.}
 Using the same ranking, excluding up to 100 token types restores none of mT5-base's 7 collapsed layers (best 0.748).
-Coordinate zeroing fails here too, while removing three to ten principal components restores every layer.
-Its mask spreads across many coordinates and token types, leaving no token-level explanation.
+Coordinate zeroing fails here too, while removing three to ten principal components restores all seven.
+Its mask spreads across many coordinates and token types, and we have no token-level explanation for it.
 
 \section{Routing and Limits}
 \label{sec:routing}
@@ -349,7 +349,7 @@ For routing, only LaTa trails with an interval excluding zero, by 3.7 points (Ta
 As a supervised reference, we contrastively fine-tune LaTa, Qwen3-0.6B and KaLM-mini on 499 same-source training pairs (Appendix~\ref{app:reference_systems}).
 For routing, fine-tuning plus ABTT beats frozen ABTT by 1.8 points on Qwen3-0.6B (92.3 versus 90.5) and 2.1 on KaLM-mini (93.0 versus 90.9), while LaTa ties at 87.7.
 These are means over five reseedings that redraw which test witnesses act as queries and references (Table~\ref{tab:finetune_ceiling}).
-On the single test split of Table~\ref{tab:headline}, the gains are 2.0 and 3.1 points (only KaLM-mini's interval excludes zero), and LaTa drops 0.9.
+In the single run of Table~\ref{tab:headline}, the gains are 2.0 and 3.1 points (only KaLM-mini's interval excludes zero), and LaTa drops 0.9.
 These fine-tuned scores are optimistic because 206 of the 535 existing test witnesses (38.5\%) belong to directories that also supplied a training pair.
 On ranking, fine-tuned Qwen3-0.6B and KaLM-mini score above the n-gram reference in point estimate (0.996 and 0.997 AUROC).
 After fine-tuning, ABTT no longer helps ranking and lowers AUROC slightly in point estimate for all three models (by 0.002 to 0.014, every interval including zero), matching \citet{rajaee2021finetuning}.
@@ -364,7 +364,7 @@ Mean-pooled ABTT raises acc@1 over Base for all seven encoders, by 3.6 to 8.6 po
 The character n-gram reference reaches 95.5 acc@1, and no encoder setting beats it.
 Under Train-best, PhilTa sits 0.3 points above it and LaTa 1.4 below (both intervals include zero), while the other five fall below (intervals excluding zero).
 With ABTT, three encoders tie it and four fall below.
-Because mT5-base supplied most reviewer candidate lists (the label source), its row is not an independent test (Limitations).
+Because mT5-base (the label source) supplied most reviewer candidate lists, its row is not an independent test (Limitations).
 Across layers, uncorrected LaTa, PhilTa and mT5-base drop at the same middle layers as on the testbed, and ABTT lifts them (Figure~\ref{fig:dataset2_depth}).
 
 \section{Discussion}
