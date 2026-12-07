@@ -365,71 +365,80 @@ By depth, uncorrected LaTa, PhilTa and mT5-base fall at the same middle layers a
 \section{Discussion}
 \label{sec:discussion}
 
-Before reading an intermediate layer of a frozen encoder, fit a projection on training embeddings.
-In the six panel models it scored above the baseline in point estimate at all 100 layers, in ranking and in routing (Appendix~\ref{app:per_layer}).
-To screen uncorrected states, use top-PC share.
-In our models mean cosine was high at some collapsed layers and low at some healthy ones, while every collapsed layer of the pretrained models had a top-PC share of at least 0.76 (Section~\ref{sec:depth}).
-That value is the lowest share we observed at a collapsed layer of a pretrained checkpoint; we have not validated it as a cutoff on other models.
-A high share also occurs at healthy layers, and it does not order the collapsed layers by AUROC.
-Choosing among layers still needs a train-only task signal, such as training AUROC.
+Before using an intermediate layer of a frozen encoder, fit ABTT on training embeddings.
+In the six panel models, ABTT beat the baseline in point estimate at all 100 layers for ranking and routing (Appendix~\ref{app:per_layer}).
+To check uncorrected layers, use top-PC share rather than mean cosine.
+In our models, mean cosine was high at some collapsed layers and low at some healthy ones.
+Every collapsed layer of the pretrained models had a top-PC share of at least 0.76 (Section~\ref{sec:depth}).
+We saw 0.76 as the lowest share there and have not validated it as a cutoff on other models.
+Healthy layers also reach a high share, and top-PC share does not rank collapsed layers by AUROC.
+Choosing a layer still needs a training-split task metric, such as training AUROC.
 
 Why models with the T5 v1.1 layout collapse remains open.
-Gated feed-forward blocks are reported to amplify outlier activations in decoder language models \citep{fishman2025fp8,yang2025activationspikes}, but the original T5 also carries large outliers \citep{zhao2025outlier}.
-Our localization names carriers in LaTa but no cause.
-Concurrently, \citet{mikkelsen2026clinical} report a mid-depth retrieval trough on clinical text, from which retrieval-trained encoders recover in the last layers and other encoders only partly.
-That study tests no T5 model; in our models, by contrast, neither the embedding-trained encoders nor the encoder-only siblings collapse.
+Gated feed-forward blocks are reported to amplify outlier activations in decoder language models \citep{fishman2025fp8,yang2025activationspikes}, yet the original T5 also has large outliers \citep{zhao2025outlier}.
+Our token tests show which tokens carry the mask in LaTa, leaving the cause unknown.
+Concurrently, \citet{mikkelsen2026clinical} reports a mid-depth retrieval drop on clinical text, where retrieval-trained encoders recover in the last layers and other encoders only partly.
+That study tests no T5 models, while neither our embedding-trained encoders nor the encoder-only siblings collapse.
 
 For the editor of a text collection, ABTT makes the choice among these six encoders matter little (Section~\ref{sec:routing}).
 The existing-versus-new decision is still wrong for about one test witness in ten (assignment accuracy 88.5 to 91.7; Table~\ref{tab:headline_ci}).
-Because the task is lexically solvable, a practical tool can start from character n-grams; dense encoders are reported to help where reuse is paraphrastic \citep{delaselle2026transcription}, a case we do not test.
+Because witnesses copy their source's wording, a practical tool can start with character n-grams.
+Dense encoders are reported to help when texts paraphrase a source \citep{delaselle2026transcription}, a case we do not test.
 
 % Numbered content ends with the Discussion; start the unnumbered
 % Limitations on a fresh page so the 8-page content limit is unambiguous.
 \clearpage
 \section*{Limitations}
 
-Several factors are uncontrolled.
-(i)~We use one labeled corpus in one language and genre, early medieval Latin canon law; its 1,705 witnesses are many for this field but few by current NLP standards.
-(ii)~Within each sibling pair, architecture, pretraining objective and tokenizer vary together, so the pairs do not say which of them matters.
-That LaTa and LaBERTa share authors and pretraining corpora rests on their model cards \citep{lata2023card,laberta2023card}.
-(iii)~The T5 v1.1 changes (gated-GELU feed-forward with a narrower inner width, untied embeddings) vary together, so we do not say which of them matters.
-T5-efficient-base has the original layout without T5-base's supervised pretraining, but it is a single checkpoint pretrained on about 30 times fewer tokens; it separates layout from pretraining mix only at that budget.
-(iv)~The token ablation accounts for the masking directions in LaTa with three token types and in PhilTa only with 30, about a third of its tokens; in mT5-base dropping up to its top 100 token types restores no collapsed layer, so its mask has no token-level account.
+Four factors remain uncontrolled or only partly explained.
+(i)~We test on one labeled corpus in one language and genre, early medieval Latin canon law.
+Its 1,705 witnesses are many for this field, though few by current NLP standards.
+(ii)~Within each sibling pair, architecture, pretraining objective, and tokenizer vary together, so the pairs cannot isolate which factor matters.
+That LaTa and LaBERTa share authors and pretraining text comes from their model cards \citep{lata2023card,laberta2023card}.
+(iii)~The T5 v1.1 changes (untied embeddings and a gated-GELU feed-forward block with a narrower inner width) also vary together, so we cannot separate their effects.
+T5-efficient-base keeps the original layout without T5-base's supervised pretraining, yet it is one model pretrained on about 30 times fewer tokens.
+It separates layout from pretraining mix only at that budget.
+(iv)~Dropping token types before pooling explains the masking directions in LaTa with three types and in PhilTa only with 30 (about a third of its tokens).
+In mT5-base, dropping up to its top 100 token types restores no collapsed layer, leaving its mask without a token-level explanation.
 
-Three results have a narrow scope.
-We claim the narrow band for the six-model panel only: on the four controls and T5-efficient-base ABTT lifts every layer to AUROC 0.927 or above, but nine of their 60 layers, seven of them in T5-v1.1-base, stay below the panel's band (0.962 to 0.987).
-The English check measures geometry only; we have no labels for English retrieval.
-The task is lexically solvable by design, and a character n-gram reference ties the best encoders after ABTT, so we do not claim that encoders beat surface overlap on this corpus.
+Three findings have a narrow scope.
+The 0.962 to 0.987 AUROC band after ABTT applies only to the six-model panel.
+Across the four controls and T5-efficient-base, ABTT lifts every layer to AUROC 0.927 or above, yet nine of their 60 layers (seven in T5-v1.1-base) stay below 0.962.
+Our English check measures geometry alone because we lack English retrieval labels.
+Surface overlap solves this task by design, and the character n-gram reference ties the best encoders after ABTT, so we do not claim encoders beat surface overlap on this corpus.
 
-The fine-tuning test is small (499 pairs, at most eight epochs), and its references are flattered by directory overlap with the training pairs (Section~\ref{sec:routing}).
-Our intervals resample test directories with the layer, threshold and ABTT fit held fixed; they cover test sampling and not the choice of split.
-ABTT needs enough text to estimate principal components, so smaller archives need separate study.
-Components fit on other CCL text restore every collapsed layer when enough of them are removed ($D=10$, or $D$ chosen on training labels), but route less accurately than components fit on the training split (Appendix~\ref{app:external_abtt}).
+The fine-tuning test is small (499 pairs, at most eight epochs), and its scores are optimistic because some test directories also supplied training pairs (Section~\ref{sec:routing}).
+Bootstrap intervals resample test directories while holding the layer, threshold, and ABTT fit fixed, so they cover test sampling rather than the choice of split.
+ABTT needs enough text to estimate principal components, leaving smaller collections for separate study.
+Components fit on other CCL text restore every collapsed layer when enough are removed ($D=10$, or $D$ chosen on training labels), though they route less accurately than components fit on the training split (Appendix~\ref{app:external_abtt}).
 
-The labels are expert-assigned, but by one project.
-Its director or supervised graduate students assigned the keys, and verification is by collation in the project's parallel display, not by independent double annotation.
-No inter-annotator agreement figure exists for this testbed.
-Collation needs at least two witnesses of a key, and 545 of the 840 directories hold only one in this testbed.
+Testbed labels are expert-assigned by one project and checked by collation in its parallel display, rather than through independent labeling by two annotators.
+The project's director or supervised graduate students assigned the keys, and no inter-annotator agreement figure exists for this testbed.
+Collation requires at least two witnesses of a key, yet 545 of the 840 directories hold only one.
 
-Dataset~2 has its own bias.
-A witness usually receives a key only if a reviewer found its source among the ten directories an encoder ranked highest, for most witnesses mT5-base.
-Reviewers could also type a key the list lacked, and the project director can record a final answer, but in the review snapshot we score (1 December 2026; Appendix~\ref{app:dataset2}) all 662 agreed keys were picked from a list.
-The scored witnesses therefore favor those that mT5-base already places, and they cannot show how often an encoder misses a source that no list contained.
-Witnesses answered with ``none of the ten'' have no known directory; we do not score them, and we do not read them as new sources.
+Dataset~2 introduces selection bias because a witness usually receives a key only when a reviewer finds its source in an encoder's top ten directories, most often from mT5-base.
+Reviewers could also type a key absent from the list, and the project director can record a final answer.
+In the scored snapshot (1 December 2026, Appendix~\ref{app:dataset2}), however, all 662 agreed keys came from a ranked list.
+The scored witnesses therefore favor cases mT5-base already ranks in its top ten, and cannot show how often an encoder misses a source that no list contained.
+Witnesses marked ``none of the ten'' have no known directory, so we exclude them from scoring and do not treat them as new sources.
 
 \section*{Ethical Considerations}
 
-The testbed holds early medieval legal texts, transcribed from manuscripts and early printings, and contains no personal data.
-The Carolingian Canon Law project publishes its material under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0 license \citep{ccl2026about}.
-The project has confirmed in writing that the license covers the transcriptions, annotations and markup in the exports we use and that, in the view of the project's Advisory Board, attribution to the project suffices; the project's interface credits the transcriber and proofreader of each unit.
-The project's corpus keeps growing and being corrected, so the testbed is a dated snapshot (version 1), fixed by a sha256 manifest of its 1,705 labeled files, and every testbed number in this paper comes from it.
-We will release it under the same license, in coordination with the project's periodic versioned exports, and later versions will follow those exports.
-The intended use is research on retrieval and on assisted source identification: the system ranks candidates for an expert to judge and does not identify sources on its own.
-The English control sample consists of public-domain US court opinions from the Caselaw Access Project \citep{cap2024}, which name litigants; we use it only for label-free geometry statistics and do not release it.
+No personal data appears in the testbed, which holds early medieval legal texts transcribed from manuscripts and early printings.
+The Carolingian Canon Law project publishes this material under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0 license \citep{ccl2026about}.
+In writing, the project confirmed that this license covers the transcriptions, annotations, and markup in the exports we use, and that its Advisory Board considers attribution to the project sufficient.
+For each unit, the project's interface credits the transcriber and proofreader.
+Because the project's corpus keeps growing and receiving corrections, the testbed is a dated snapshot (version 1) fixed by a sha256 manifest of its 1,705 labeled files.
+Every testbed number here comes from that snapshot.
+We will release the testbed under the same license in coordination with the project's periodic versioned exports, which later versions will follow.
+Its intended use is research on retrieval and assisted source identification.
+The system ranks candidates for an expert to judge and does not identify sources on its own.
+Public-domain US court opinions from the Caselaw Access Project \citep{cap2024} form our English control sample.
+They name litigants, and we use them only for label-free geometry statistics without releasing them.
 % TODO(reviewers): description and credit pending
-The keys of dataset~2 come from reviewers working with the CCL project, who judged candidate lists in our review tool and could type a key the list lacked.
-We analyze a pseudonymized export of their answers and report only aggregate results.
-We used AI assistants for writing and checking code; the authors verified all code and numbers.
+Reviewers working with the CCL project produced the dataset~2 keys by judging candidate lists in our review tool, where they could also type a key absent from the list.
+Our analysis uses a pseudonymized export of their answers and reports only aggregate results.
+We used AI assistants to write and check code, and the authors verified all code and numbers.
 
 \bibliography{custom}
 
