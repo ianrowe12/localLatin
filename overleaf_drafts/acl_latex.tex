@@ -60,67 +60,68 @@
 \maketitle
 
 \begin{abstract}
-Practitioners often read intermediate layers of off-the-shelf encoders, check them for anisotropy with mean pairwise cosine, and correct the embedding space post hoc.
+Digital humanists and NLP researchers often take middle-layer vectors from pretrained encoders without further training, check whether those vectors point in similar directions via mean pairwise cosine, and adjust them after training.
 We test this practice on medieval Latin canon law, where a scholarly edition labels which manuscript copies (witnesses) share a source.
-In the raw T5 encoders LaTa, PhilTa and mT5-base, 26 of 36 layers rank same-source pairs at AUROC 0.50 to 0.66, although their first and last layers retrieve well.
-Mean pairwise cosine takes similar values at collapsed and healthy layers, while the share of variance on the first principal component is high at every collapsed layer.
-A projection fit on the training split brings all 100 layers of our six-encoder panel to AUROC 0.962--0.987, so the collapse masks the signal without removing it.
-T5-v1.1-base collapses too, and all four collapsing encoders share the T5 v1.1 layout.
-Encoder-only siblings pretrained on the same corpora do not collapse, and neither do two checkpoints with the original T5 layout.
+In LaTa, PhilTa and mT5-base (T5 encoders not trained for similarity), 26 of 36 layers rank same-source pairs near chance (AUROC 0.50 to 0.66), though their first and last layers retrieve well.
+Mean pairwise cosine is similar at collapsed and healthy layers, while variance share on the first principal component is high at every collapsed layer.
+Removing the mean and top principal components (fit on the training split) lifts all 100 layers of our six-encoder panel to AUROC 0.962 to 0.987; the signal stays in every collapsed layer.
+T5-v1.1-base collapses too; all four collapsing encoders share the T5 v1.1 layout.
+Encoder-only models pretrained on the same text do not collapse, nor do two models with the original T5 layout.
 Removing about three principal directions restores every collapsed layer, while zeroing the ten largest coordinates restores none.
-After the projection the six encoders route witnesses to their source or to ``new'' about equally well, but no frozen encoder at its train-selected layer beats a character n-gram reference.
+After this step, all six encoders route witnesses to their source or to ``new'' about equally well, yet without fine-tuning none beats a character n-gram reference at its training-selected layer.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Off-the-shelf encoders are a common tool for finding reused text in digital-humanities collections \citep[e.g.,][]{manjavacas2019allusive,schelb2026locisimiles}.
-Practitioners often read an intermediate layer, because intermediate layers can outperform the final one \citep{skean2025layer}.
-They check the space for anisotropy, usually with the mean cosine between embeddings \citep{ethayarajh2019contextual}.
-They then correct it, for example by removing the top principal components \citep{mu2018allbutthetop} or by whitening \citep{su2021whitening}.
-This practice assumes that the check warns when a layer retrieves poorly.
-Mean cosine is already known to be a poor isotropy measure \citep{rudman2022isoscore}; we ask whether it, or any label-free statistic, warns where retrieval fails.
+To find reused text, digital humanists and NLP researchers often use pretrained encoders without further training \citep[e.g.,][]{manjavacas2019allusive,schelb2026locisimiles}.
+Averaging an intermediate layer's token states (mean pooling) gives a passage \emph{embedding}, and middle layers can beat the last \citep{skean2025layer}.
+Researchers check for \emph{anisotropy} (vectors pointing in similar directions) via mean pairwise cosine \citep{ethayarajh2019contextual}, then remove top principal components \citep{mu2018allbutthetop} or whiten \citep{su2021whitening} after training.
+This assumes the check flags poor retrieval.
+Mean cosine is already a poor isotropy measure \citep{rudman2022isoscore}, so we ask whether it or any label-free statistic warns when retrieval fails.
 
 Medieval Latin suits this test.
-The Carolingian Canon Law project \citep[CCL;][]{firey2009ccl} keys each transcribed manuscript unit to the source it copies, with expert labels that no model shaped.
-Latin also offers T5 and encoder-only models from the same authors and pretraining corpora.
-Our testbed holds 1,705 \emph{witnesses}, manuscript copies of 840 sources.
-We evaluate two tasks: \emph{ranking} pairs of witnesses by cosine, scored by AUROC, and \emph{routing} each witness to its source or to ``new''.
-Witnesses copy their source's wording, so a character n-gram reference ranks pairs at 0.987 AUROC.
-A layer that ranks them poorly is failing an easy task.
+The Carolingian Canon Law project \citep[CCL;][]{firey2009ccl} links each transcribed manuscript copy to its original \emph{source} text, using expert labels no model shaped.
+For Latin, the same team trained T5 and encoder-only models on the same text, isolating architecture from training data.
+Our \emph{testbed} holds 1,705 \emph{witnesses} (manuscript copies of 840 sources).
+We score \emph{ranking} by cosine AUROC, the probability a random same-source pair outscores a different-source pair (0.50 is chance, 1 is perfect).
+In \emph{routing}, a model assigns each witness to its source's directory or to ``new''.
+Witnesses copy their source's wording, so a character n-gram TF-IDF reference (surface overlap) ranks pairs at 0.987 AUROC.
+A layer that ranks poorly fails an easy task.
 
-Three raw T5 encoders with no embedding objective, LaTa, PhilTa and mT5-base \citep{xue2021mt5}, fail at mid-depth: 26 of their 36 layers rank same-source pairs at AUROC 0.50 to 0.66, where 0.50 is chance (Figure~\ref{fig:depth}).
-Their first and last layers still retrieve.
-Three embedding-trained encoders, which complete our six-model panel, never collapse.
-The usual check, mean pairwise cosine, is low at some healthy layers and high at some collapsed ones.
-The share of variance on the first principal component (top-PC share) is at least 0.76 at every collapsed layer of the pretrained models, but also at a few healthy ones.
+Three T5 encoders not trained for similarity (\emph{raw} encoders), LaTa, PhilTa and mT5-base \citep{xue2021mt5}, \emph{collapse} in their middle layers.
+In them, 26 of 36 layers rank same-source pairs near chance (AUROC 0.50 to 0.66), though their first and last layers retrieve well (Figure~\ref{fig:depth}).
+Three embedding-trained encoders complete our six-model \emph{panel} and never collapse.
+Mean pairwise cosine is low at some healthy layers and high at some collapsed ones.
+The first principal component's variance share (\emph{top-PC share}) reaches at least 0.76 at every collapsed layer of the pretrained models, though also at a few healthy ones.
 
-All-but-the-Top \citep[ABTT;][]{mu2018allbutthetop}, a linear projection fit on the training split, removes the mean and the top principal components from every embedding, with no parameter update.
-It brings all 100 panel layers to AUROC 0.962 to 0.987, the 26 collapsed layers included.
-The projection only removes directions and sees no test label, so the ranking it reveals was already in each collapsed layer.
+All-but-the-Top \citep[ABTT;][]{mu2018allbutthetop}, fit on the training split, subtracts the mean and removes top principal components without changing encoder weights.
+It lifts all 100 panel layers to AUROC 0.962 to 0.987, the 26 collapsed layers included.
+This linear projection uses no test labels and only removes directions, so the ranking signal was already in each collapsed layer.
 
-Among the six raw T5-family encoders we test, the collapse tracks the T5 v1.1 layout: a gated-GELU feed-forward block \citep{shazeer2020glu} and untied input and output embeddings \citep{t5v11release}.
+Among our six raw T5 encoders, collapse tracks the T5 v1.1 layout, with a gated-GELU block \citep{shazeer2020glu} and untied (separate) input and output embeddings \citep{t5v11release}.
 T5-v1.1-base collapses on the same Latin text (lowest AUROC 0.489).
-LaBERTa and PhilBERTa, encoder-only siblings of LaTa and PhilTa, do not, and neither does the original T5-base \citep{raffel2020t5}.
-T5-efficient-base \citep{tay2022scale}, with T5-base's layout but no supervised tasks and about 30 times fewer pretraining tokens, does not collapse either.
+LaBERTa and PhilBERTa (encoder-only siblings of LaTa and PhilTa) do not collapse, nor does the original T5-base \citep{raffel2020t5}.
+T5-efficient-base \citep{tay2022scale}, using T5-base's layout without supervised tasks on about 30 times fewer tokens, avoids collapse.
 
-Inside the collapsed layers, about three directions mask the signal.
-Removing three principal components brings all 26 layers to AUROC 0.914 or above, and mT5-base keeps improving up to ten.
-Zeroing the ten largest coordinates restores none of them, although the first principal component (the dominant direction) sits mostly on such coordinates.
-In LaTa, pooling without the comma, the period and \texttt{</s>} restores every collapsed layer; in mT5-base, dropping up to its top 100 token types does not.
+Inside collapsed layers, about three directions hide the signal.
+Removing three principal components lifts all 26 layers to AUROC 0.914 or above, and mT5-base improves up to ten.
+Zeroing the ten largest coordinates restores none, though the first principal component sits mostly on those coordinates.
+For LaTa, pooling without the comma, period and end-of-sequence token \texttt{</s>} restores every collapsed layer.
+In mT5-base, dropping up to its top 100 token types restores none.
 
 This paper makes four contributions.
-(1)~A per-layer retrieval profile of T5 encoder states, the first we know of; it shows a mid-depth collapse that mean cosine misses, top-PC share flags and ABTT reverses (Section~\ref{sec:depth}).
-(2)~Controls showing that the collapse tracks the T5 v1.1 layout, and that its high-share middle layers recur on English text (Section~\ref{sec:models}).
-(3)~A localization of the mask to about three directions, with a token-level account in LaTa and none in mT5-base (Section~\ref{sec:localizing}).
-(4)~A measure of what the projection gains for routing and where it stops, set against a character n-gram reference and repeated on a held-out second dataset (Section~\ref{sec:routing}).
+(1)~A per-layer retrieval profile of T5 encoders, the first we know of, showing a mid-depth collapse that mean cosine misses, top-PC share flags and ABTT reverses (Section~\ref{sec:depth}).
+(2)~Controls showing that collapse tracks the T5 v1.1 layout and that high middle-layer top-PC share recurs on English text (Section~\ref{sec:models}).
+(3)~Evidence that about three directions hide the signal, with a token-level explanation in LaTa and none in mT5-base (Section~\ref{sec:localizing}).
+(4)~Measurements of ABTT's routing gains and limits against a character n-gram reference, repeated on a held-out second dataset (Section~\ref{sec:routing}).
 We will release the frozen testbed, split, evaluation code and character n-gram reference scores.
-We localize and repair the collapse but do not explain why it tracks the T5 v1.1 layout.
+Our results locate and repair the collapse, though why it tracks the T5 v1.1 layout remains open.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_depth}
-\caption{Test ranking AUROC at every layer of the six panel models, without correction (Baseline) and after ABTT, fit on the training split. Gray band: collapsed (AUROC below 0.70); gray line: chance. The three raw T5-family panel models collapse at mid-depth; after ABTT every layer scores 0.962 to 0.987.}
+\caption{Test ranking AUROC across layers of the six panel models, uncorrected (Baseline) and after ABTT fit on the training split. The gray band marks collapsed layers (AUROC below 0.70), and the gray line marks chance (0.50). The three raw T5-family models collapse at mid-depth; ABTT lifts every layer to 0.962 to 0.987.}
 \label{fig:depth}
 \end{figure*}
 
@@ -131,59 +132,59 @@ We localize and repair the collapse but do not explain why it tracks the T5 v1.1
 
 \paragraph{Two datasets.}
 \label{sec:dataset}
-Both datasets come from CCL \citep{firey2009ccl}, an open-access edition of early medieval, mostly ninth-century, canon-law manuscripts.
-A \emph{witness} is one manuscript's copy of a source text, kept as one file.
-Witnesses that copy the same source share a \emph{directory}.
-The \emph{testbed} holds 1,705 witnesses in 840 directories.
-Its labels are expert-assigned by the project and checked by collation in its parallel display (Appendix~\ref{app:corpus_provenance}).
-\emph{Dataset~2} holds 2,238 further witnesses with no source key; reviewers matched some of them to testbed directories (\emph{Held-out dataset~2}, below); it is never pooled with the testbed and selects nothing.
+Both come from CCL \citep{firey2009ccl}, an open-access edition of early medieval, mostly ninth-century, canon-law manuscripts.
+Each \emph{witness} is one manuscript copy of a canon or excerpt in one file; copies of one source share a \emph{directory}.
+The \emph{testbed} holds 1,705 witnesses in 840 directories, with labels expert-assigned by the project and checked by collation in its parallel display (Appendix~\ref{app:corpus_provenance}).
+\emph{Dataset~2} holds 2,238 further witnesses with no source key, some matched by reviewers to testbed directories (\emph{Held-out dataset~2} below).
+It is for evaluation only, never joins the testbed and selects nothing.
 
 \paragraph{Split.}
 \label{sec:setup}
-We split the witnesses into 847 training and 858 test witnesses, with 565 and 596 same-source pairs; pairs form only within a split (Appendix~\ref{app:testbed_details}).
-Labels choose the layer, the routing threshold, the number of removed components, the post-processing method on dataset~2 and the fine-tuning pairs, so all of these come from the training split.
-The test split selects nothing.
+We divide the 1,705 testbed witnesses into 847 training and 858 test witnesses (Appendix~\ref{app:testbed_details}).
+All label-based choices (layer, routing threshold, removed-component count, dataset-2 post-processing and fine-tuning pairs) come from the training half.
+Reported testbed scores use only the test half, so no evaluated witness informed those choices.
+A \emph{same-source pair} is two witnesses from the same directory; a \emph{different-source pair} is two from different directories.
+Pairs form only within one half so training witnesses never enter test pairs, giving 565 training and 596 test same-source pairs.
 ABTT's mean and components need no labels and could come from other text.
-Fit on other CCL text, they restore every collapsed layer when enough components are removed but route less accurately (Appendix~\ref{app:external_abtt}), so we fit them on the training split too.
+Fit on other CCL text, they restore every collapsed layer with enough components removed, yet route worse (Appendix~\ref{app:external_abtt}), so we fit them on training data.
 
 \paragraph{Tasks and metrics.}
 \label{sec:tasks}
-\emph{Ranking} scores every pair of test witnesses by the cosine of their mean-pooled embeddings, and we report AUROC with same-source pairs as positives.
-\emph{Routing} is open-set: each test witness goes to an existing directory or to ``new'', and DirAcc@1 is the share of correct decisions (Section~\ref{sec:routing} gives the procedure).
+\emph{Ranking} scores every test pair by cosine of mean-pooled embeddings, reporting AUROC with same-source pairs as positives.
+\emph{Routing} assigns each test witness to an existing directory or ``new'' via a threshold; DirAcc@1 is the share of correct decisions (Section~\ref{sec:routing}).
 
-A \emph{collapsed layer} has \emph{baseline} (uncorrected) test AUROC below 0.70; the cutoff only describes layers and selects no reported number.
-Two label-free statistics, computed on the training embeddings, describe each layer.
-The \emph{mean pairwise cosine} is the usual anisotropy check \citep{ethayarajh2019contextual}.
-The \emph{top-PC share} is the share of variance on the first principal component of the centered embeddings.
+A \emph{collapsed layer} has \emph{baseline} (uncorrected) test AUROC below 0.70; this cutoff only labels layers and selects no reported number.
+Two label-free statistics on training vectors describe each layer.
+\emph{Mean pairwise cosine} checks anisotropy \citep{ethayarajh2019contextual}, and \emph{top-PC share} is the first principal component's share of centered variance.
 
 \input{tables/models_main}
 
 \paragraph{Models.}
-Of the eleven models in Table~\ref{tab:models}, six form the \emph{panel}, analyzed in full over 100 layers.
-Three are raw T5 encoders with no embedding objective: the Latin LaTa \citep{lata2023card}, its Ancient Greek, Latin and English sibling PhilTa \citep{riemenschneider2023lata}, and mT5-base \citep{xue2021mt5}.
-Three are embedding-trained: LaBSE \citep{feng2022labse}, Qwen3-Embedding-0.6B \citep[Qwen3-0.6B;][]{qwen3embedding2025} and KaLM-mini \citep{kalm2025embedding}.
-The other five are raw: T5-efficient-base and four controls, each matched to another model in Section~\ref{sec:models}.
-The controls are the encoder-only siblings LaBERTa \citep{laberta2023card} and PhilBERTa \citep{riemenschneider2023lata}, and the English T5 encoders T5-v1.1-base \citep{t5v11release} and the original T5-base \citep{raffel2020t5}.
-We mean-pool the hidden states of every transformer block, dropping only padding and tokens that decode to no text, such as SentencePiece's bare word-boundary piece; special tokens such as \texttt{</s>} and punctuation are kept.
+Six of the eleven models in Table~\ref{tab:models} form the \emph{panel} (100 layers total).
+The Latin LaTa \citep{lata2023card}, its Ancient Greek, Latin and English sibling PhilTa \citep{riemenschneider2023lata}, and mT5-base \citep{xue2021mt5} are raw T5 encoders not trained for similarity.
+LaBSE \citep{feng2022labse}, Qwen3-Embedding-0.6B \citep[Qwen3-0.6B;][]{qwen3embedding2025} and KaLM-mini \citep{kalm2025embedding} are embedding-trained.
+Five remaining raw models are T5-efficient-base and four controls matched to other models in Section~\ref{sec:models}.
+Those controls are encoder-only siblings LaBERTa \citep{laberta2023card} and PhilBERTa \citep{riemenschneider2023lata}, plus English T5 encoders T5-v1.1-base \citep{t5v11release} and the original T5-base \citep{raffel2020t5}.
+We mean-pool every block's hidden states, skipping padding and tokens that decode to no text (such as SentencePiece's standalone word-boundary marker) while keeping punctuation and special tokens like \texttt{</s>}.
 Table~\ref{tab:all_models} lists all thirteen models, adding Sentence-T5 \citep{ni2022sentencet5} and SPhilBERTa \citep{riemenschneider2023sphilberta}.
-A fourteenth checkpoint, Qwen3-Embedding-8B \citep[Qwen3-8B;][]{qwen3embedding2025}, is added on dataset~2 only.
+A fourteenth model, Qwen3-Embedding-8B \citep[Qwen3-8B;][]{qwen3embedding2025}, appears on dataset~2 only.
 
 \paragraph{Post-processing.}
 \label{sec:postproc}
-ABTT \citep{mu2018allbutthetop} subtracts the training mean and removes the top $D$ principal components of the centered training embeddings from every vector.
+ABTT \citep{mu2018allbutthetop} subtracts the training mean and removes the top $D$ principal components of centered training embeddings from every vector.
 We choose $D \in \{1,2,3,5,7,10\}$ per layer by training DirAcc@1.
-ABTT updates no parameter; we also call it \emph{the projection}.
-We compare SIF frequency weighting \citep{arora2017sif} and reduced-rank whitening \citep{su2021whitening} in Appendix~\ref{app:sif_variants}.
+ABTT changes no weights; we also call it \emph{the projection}.
+Appendix~\ref{app:sif_variants} compares SIF frequency weighting \citep{arora2017sif} and reduced-rank whitening \citep{su2021whitening}.
 
 \paragraph{Held-out dataset 2.}
 \label{sec:dataset2}
 % TODO(reviewers): description and credit pending
-For each dataset-2 witness, reviewers working with the CCL project saw the ten testbed directories that an encoder ranked highest, for most witnesses mT5-base, the \emph{label source}.
-They picked the directory that shares the witness's source, or answered that none did and could type the source's key.
-We score the witnesses with one agreed key.
-``None of the ten'' does not mean that the testbed lacks the source, so it is not scored as new.
-Each witness is ranked against all 840 directories, with no \texttt{NEW} option or threshold, and we report acc@1 of the agreed directory and its mean reciprocal rank (MRR).
-Every layer, $D$ and method is selected on the testbed's training split (Appendix~\ref{app:dataset2}).
+For each dataset-2 witness, reviewers working with the CCL project saw the ten testbed directories ranked highest by one encoder, usually mT5-base (the \emph{label source}).
+They picked the matching directory, or marked none and could type the source key.
+We score witnesses with one agreed key.
+Because ``none of the ten'' does not mean the testbed lacks the source, those witnesses are not scored as new.
+Each is ranked across all 840 directories without a \texttt{NEW} option or threshold, reporting top-1 accuracy (acc@1) and mean reciprocal rank (MRR, mean $1/\text{rank}$) of the agreed directory.
+Every layer, $D$ and method comes from the testbed's training split (Appendix~\ref{app:dataset2}).
 
 \section{Collapse by Depth}
 \label{sec:depth}
