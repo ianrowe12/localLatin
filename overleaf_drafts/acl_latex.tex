@@ -500,14 +500,14 @@ Both gaps need labels, while effective rank, top-PC share, and mean pairwise cos
 Our mean pairwise cosine averages over all pairs of pooled witnesses, adapting the word-level statistic of \citet{ethayarajh2019contextual}, which uses random pairs.
 
 \paragraph{SIF.}
-Smooth Inverse Frequency \citep[SIF;][]{arora2017sif} multiplies each token vector by $a/(a+p(w))$ before pooling, where $a=10^{-3}$ and $p(w)$ is the token's training-text probability.
+Smooth Inverse Frequency \citep[SIF;][]{arora2017sif} multiplies each token vector by $a/(a+p(w))$ before pooling, where $a=10^{-3}$ and $p(w)$ is the fraction of training tokens equal to $w$.
 Frequent tokens receive smaller weights, and special tokens such as the end-of-sequence token \texttt{</s>} receive weight zero.
 We apply only this token weighting and omit SIF's own common-component removal.
 SIF+ABTT applies SIF weighting followed by ABTT.
 
 \paragraph{Software.}
 We extract hidden states with PyTorch \citep{paszke2019pytorch} and Hugging Face Transformers \citep{wolf2020transformers}, fit whitening and the character n-gram TF-IDF reference with scikit-learn \citep{pedregosa2011scikit}, and compute principal components and the remaining statistics with NumPy \citep{harris2020numpy}.
-BM25 is our own implementation.
+BM25, a keyword-matching score, is our own implementation.
 
 \FloatBarrier
 \section{Fitting the Correction Without the Split}
@@ -518,13 +518,14 @@ ABTT uses no labels, so its mean and principal components need not come from the
 Here we fit ABTT and three rescalings on a separate CCL set outside the testbed and dataset~2.
 That set holds 439 labeled witnesses in 104 directories, taken from CCL files organized as decretal excerpts (passages from papal legal rulings) and embedded with the same model settings and pooling filter as the testbed.
 None repeats a testbed witness exactly, and 2 of the 439 reach a character 5-gram Jaccard similarity of 0.5 or more with one.
+This similarity is the share of distinct five-character sequences in either text that occur in both.
 We test this decretal fit in two ways.
 First, it replaces only the training fit of the mean and components, while training labels still choose the layer, $D$, and threshold, and scores come from the test split.
 Second, no testbed text or label enters any fit or setting, and scores cover all 1,705 testbed witnesses.
 The last row of Table~\ref{tab:external_fixes}, fit on the testbed itself, is included only as a reference.
 
 \paragraph{Decretal fit, settings from training labels.}
-To measure how closely two top-$D$ subspaces overlap, we average the squared cosines of the angles between their matched basis directions (their principal angles).
+To measure how closely two top-$D$ subspaces overlap, we average the squared cosines of their principal angles, which equals the sum of squared dot products over all pairs of one orthonormal basis vector from each subspace, divided by $D$.
 This score is 1 for identical subspaces and about $D/d$ for random subspaces in $d$ dimensions.
 At all 26 collapsed layers, the decretal first principal component matches the training one (0.886 or more, median 0.998).
 In 8 of the 10 non-collapsed raw T5 layers it does not (below 0.5), and for the embedding-trained encoders the layer median is 0.433 to 0.703.
@@ -535,12 +536,12 @@ Fitting ABTT without labels on all 1,705 testbed witnesses matches the training 
 External components therefore repair the collapse, at some cost to routing.
 
 \paragraph{Decretal fit, no testbed text or label.}
-Table~\ref{tab:external_fixes} fits every correction on the decretal excerpts alone and applies it to all 1,705 testbed witnesses.
-Besides ABTT with fixed $D$, we test three rescalings applied after subtracting the decretal mean (defined in the table caption).
+Except for the reference row, we fit the corrections in Table~\ref{tab:external_fixes} on the decretal excerpts alone and apply them to all 1,705 testbed witnesses.
+Besides ABTT with fixed $D$, we test three rescalings (defined in the table caption) applied after subtracting the decretal mean.
 Per-component standardization is PCA whitening to $r$ dimensions.
 A collapsed layer counts as restored when its ranking AUROC over all testbed pairs reaches 0.90.
-We also report leave-one-out nearest-neighbor accuracy (NN@1).
-Each of the 1,160 witnesses with a same-directory partner retrieves its most similar other witness, with no threshold and no \texttt{NEW} option, so NN@1 is not comparable with DirAcc@1.
+We also report leave-one-out nearest-neighbor accuracy (NN@1), the fraction of the 1,160 witnesses with a same-directory partner whose most similar other witness is in the same directory.
+Because NN@1 uses no threshold and no \texttt{NEW} option, it is not comparable with DirAcc@1.
 As a check, this pipeline matches the main evaluation's uncorrected test AUROC within $10^{-6}$ at all 100 panel layers.
 Centering and ABTT with $D=1$ restore no collapsed layer, while per-coordinate standardization restores 12.
 ABTT with $D=3$ restores 23, missing mT5-base layers 8 to 10 (0.888 to 0.895).
@@ -606,7 +607,7 @@ Whereas Figure~\ref{fig:diagnostics} and Section~\ref{sec:depth} compute mean pa
 For the three raw T5 panel encoders, it correlates positively with AUROC on both splits ($+0.72$ on training, $+0.67$ on test).
 That pattern does not hold for T5-v1.1-base, where collapsed layers have training mean cosines of 0.87 to 0.96, around the 0.91 and 0.92 of its two healthy layers.
 Inside that model, the correlation is $-0.64$.
-The raw cosine gap, the margin a routing threshold must separate, tracks ranking poorly (Spearman $+0.22$ across the panel).
+The raw cosine gap, the score margin a routing threshold has to work with, tracks ranking poorly (Spearman $+0.22$ across the panel).
 This lack of consistent ordering agrees with prior work showing that geometric statistics do not reliably predict downstream performance \citep{kulkarni2026geometry,nastase2025geometry}.
 
 \paragraph{SIF at the collapsed layers.}
