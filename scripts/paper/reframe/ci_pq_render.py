@@ -7,9 +7,9 @@ Inputs (committed, ``docs/research/data/reframe_ci_pq/``): ``headline_ci.csv``,
 
 Outputs (``overleaf_drafts/tables/``):
 
-``headline_ci.tex``           appendix table, every headline cell with its interval
-                              (AUROC, assignment accuracy, DirAcc@1; no cosine gap)
-``headline_ci_diffs.tex``     paired differences the prose relies on
+``headline_ci.tex``           appendix table, verification AUROC and identification accuracy
+                              with intervals, uncorrected, ABTT and fine-tuned, plus BM25
+``headline_ci_diffs.tex``     paired differences ABTT minus uncorrected, and the spread
 ``pq_routing.tex``            routing checks at the Task B cells of the three
                               embedding-trained encoders (``PQ_ROWS``)
 ``taskA_headline_ci.tex``     compact drop-in for ``taskA_headline.tex``
@@ -34,6 +34,8 @@ import pandas as pd
 
 HEADER = "% generated table\n"
 SETTINGS = ["Base", "SIF", "ABTT", "SIF+ABTT"]
+# Printed name of each setting key: the paper calls the uncorrected condition "Uncorr." in tables.
+SETTING_TEX = {"Base": "Uncorr.", "Base @ ABTT L": r"Uncorr.\ @ ABTT L"}
 ZS_ROWS = ["LaTa", "PhilTa", "mT5-base", "LaBSE", "Qwen3-0.6B", "KaLM-mini"]
 # pq_routing keeps the encoders Section 7's threshold-free claims are scoped to.
 PQ_ROWS = ["LaBSE", "Qwen3-0.6B", "KaLM-mini"]
@@ -41,9 +43,11 @@ FT_ROWS = [f"{m} (fine-tuned)" for m in ("LaTa", "Qwen3-0.6B", "KaLM-mini")]
 LEX_ROWS = [("BM25 (word)", "BM25 (word)"), ("TF-IDF char 3-5", "TF-IDF char 3--5"),
             ("Levenshtein", "Levenshtein")]
 LEX_TEX = dict(LEX_ROWS)
-# Row labels of tab:headline_ci, which call the character n-gram reference by its paper name.
-# The compact headline tables keep LEX_ROWS: they copy the committed headline rows line for line.
-LEX_CI_TEX = {"TF-IDF char 3-5": r"Char.\ n-grams"}
+# tab:headline_ci keeps one lexical row: BM25 over words, the paper's only lexical
+# baseline, with its identification accuracy alone. The compact headline tables keep LEX_ROWS:
+# they copy the committed headline rows line for line.
+LEX_CI_ROWS = [("BM25 (word)", "BM25")]
+LEX_CI_METRICS = {("B", "dir1")}
 LEX_CSV = {tex: csv for csv, tex in LEX_ROWS}
 FMT = {"auroc": (".3f", 1.0), "gap": (".3f", 1.0), "assign": (".1f", 100.0),
        "dir1": (".1f", 100.0)}
@@ -95,7 +99,7 @@ def _B(info: Dict) -> str:
 
 def _boot_pointer(info: Dict) -> str:
     """Short bootstrap pointer for the appendix captions; the protocol is in Appendix F."""
-    return (f"Directory bootstrap, {_B(info)} replicates, 95\\% percentile intervals; "
+    return (f"Bootstrap over sources, {_B(info)} replicates, 95\\% percentile intervals; "
             "protocol in Appendix~\\ref{app:ci_pq}.")
 
 
@@ -114,49 +118,45 @@ def _boot_clause(info: Dict, n_dirs: int) -> str:
 
 
 def render_appendix(ci: pd.DataFrame, info: Dict) -> str:
+    """Verification AUROC and identification accuracy of each encoder at its train-selected
+    layer, uncorrected and with ABTT, the uncorrected fine-tuned encoder inside its model's
+    block, and the BM25 baseline on identification only."""
     lines = [
         HEADER.rstrip("\n"),
         r"\begin{table*}[t]",
         r"\centering",
-        r"\scriptsize",
-        r"\setlength{\tabcolsep}{3pt}",
-        r"\begin{tabular}{lllll}",
+        r"\small",
+        r"\begin{tabular}{@{}llcc@{}}",
         r"\toprule",
-        r"& & \textbf{Ranking} & \multicolumn{2}{c}{\textbf{Routing}} \\",
-        r"\cmidrule(lr){3-3}\cmidrule(lr){4-5}",
-        r"\textbf{Model} & \textbf{Setting} & AUROC & Assignment acc. & DirAcc@1 \\",
+        r"Model & Setting & Verification AUROC & Identification accuracy (\%) \\",
         r"\midrule",
     ]
 
-    def row(label: str, key: str, setting: str, show_label: bool, set_label: str) -> str:
+    def row(label: str, key: str, setting: str, set_label: str,
+            only: Optional[set] = None) -> str:
         cells = []
-        for task, metric in (("A", "auroc"), ("B", "assign"), ("B", "dir1")):
-            r = _lookup(ci, task, key, setting, metric)
+        for task, metric in (("A", "auroc"), ("B", "dir1")):
+            r = None if only is not None and (task, metric) not in only else \
+                _lookup(ci, task, key, setting, metric)
             cells.append("--" if r is None else
                          f"{_num(r['estimate'], metric)} {_ci(r['ci_lo'], r['ci_hi'], metric)}")
-        return " & ".join([label if show_label else "", set_label] + cells) + r" \\"
+        return " & ".join([label, set_label] + cells) + r" \\"
 
     for m in ZS_ROWS:
-        for k, s in enumerate(SETTINGS):
-            lines.append(row(m, m, s, k == 0, s))
+        for k, s in enumerate(("Base", "ABTT")):
+            lines.append(row(m if k == 0 else "", m, s, SETTING_TEX.get(s, s)))
+        ft = f"{m} (fine-tuned)"
+        if ft in FT_ROWS and _lookup(ci, "A", ft, "Base", "auroc") is not None:
+            lines.append(row("", ft, "Base", "Fine-tuned"))
         lines.append(r"\addlinespace")
     lines[-1] = r"\midrule"
-    for m in FT_ROWS:
-        if _lookup(ci, "A", m, "Base", "auroc") is None:
-            continue
-        for k, s in enumerate(("Base", "ABTT")):
-            lines.append(row(m, m, s, k == 0, s))
-    lex = [(csv, tex) for csv, tex in LEX_ROWS if _lookup(ci, "A", csv, "ref", "auroc") is not None]
-    if lex:
-        lines.append(r"\midrule")
-        for csv, tex in lex:
-            lines.append(row(LEX_CI_TEX.get(csv, tex), csv, "ref", True, "--"))
+    for csv, tex in LEX_CI_ROWS:
+        if _lookup(ci, "B", csv, "ref", "dir1") is not None:
+            lines.append(row(tex, csv, "ref", "", only=LEX_CI_METRICS))
     caption = (
-        "Every headline cell of Table~\\ref{tab:headline}, plus SIF and SIF+ABTT, at its "
-        "train-selected layer, with intervals in brackets. The last block gives the three "
-        "lexical reference systems: BM25 over words, TF-IDF over character 3--5-grams "
-        "(Char.\\ n-grams), and Levenshtein similarity. Routing in percent. "
-        + _boot_pointer(info)
+        "Verification AUROC and identification accuracy of each encoder at its train-selected "
+        "layer, with 95\\% bootstrap intervals over sources. Fine-tuned encoders are scored "
+        "without ABTT. The last row is the BM25 baseline, scored on identification only."
     )
     lines += [r"\bottomrule", r"\end{tabular}", f"\\caption{{{caption}}}",
               r"\label{tab:headline_ci}", r"\end{table*}"]
@@ -171,15 +171,6 @@ def _n_dirs(info: Dict) -> int:
 # Paired differences
 # --------------------------------------------------------------------------- #
 
-DIFF_GROUPS: List[Tuple[str, str]] = [
-    ("abtt_minus_base", "ABTT $-$ Base"),
-    ("ft_abtt_minus_ft_base", "Fine-tuned: ABTT $-$ Base"),
-    ("ft_abtt_minus_zs_abtt", "Fine-tuned ABTT $-$ zero-shot ABTT"),
-    ("tfidf_minus_abtt", r"Char.\ n-grams $-$ ABTT"),
-    ("abtt_minus_center_at_abtt_layer", "ABTT $-$ centering (ABTT layer)"),
-]
-
-
 def _diff_cell(d: pd.DataFrame, group: str, label: str, task: str, metric: str) -> str:
     sub = d[(d["group"] == group) & (d["label"] == label) & (d["task"] == task)
             & (d["metric"] == metric)]
@@ -190,50 +181,44 @@ def _diff_cell(d: pd.DataFrame, group: str, label: str, task: str, metric: str) 
 
 
 def render_diffs(diffs: pd.DataFrame, info: Dict) -> str:
+    """ABTT minus uncorrected for each encoder, pretrained-only T5 encoders first, then the
+    spread over the six encoders, on verification AUROC and identification accuracy."""
     lines = [
         HEADER.rstrip("\n"),
         r"\begin{table*}[t]",
         r"\centering",
-        r"\scriptsize",
-        r"\setlength{\tabcolsep}{3pt}",
-        r"\begin{tabular}{lllll}",
+        r"\small",
+        r"\begin{tabular}{@{}lcc@{}}",
         r"\toprule",
-        r"\textbf{Contrast} & \textbf{Model} & $\Delta$ AUROC & $\Delta$ Assignment acc. "
-        r"& $\Delta$ DirAcc@1 \\",
+        r"Model & Verification AUROC & Identification accuracy \\",
         r"\midrule",
     ]
-    first_group = True
-    for group, title in DIFF_GROUPS:
-        labels = [lab for lab in dict.fromkeys(diffs.loc[diffs["group"] == group, "label"])]
-        if not labels:
-            continue
-        if not first_group:
+    group = "abtt_minus_base"
+    labels = list(dict.fromkeys(diffs.loc[diffs["group"] == group, "label"]))
+    for k, lab in enumerate(labels):
+        if k == 3:  # the embedding-trained encoders follow the three T5 encoders
             lines.append(r"\midrule")
-        first_group = False
-        for k, lab in enumerate(labels):
-            cells = [_diff_cell(diffs, group, lab, "A", "auroc"),
-                     _diff_cell(diffs, group, lab, "B", "assign"),
-                     _diff_cell(diffs, group, lab, "B", "dir1")]
-            lines.append(" & ".join([title if k == 0 else "", lab] + cells) + r" \\")
+        cells = [_diff_cell(diffs, group, lab, "A", "auroc"),
+                 _diff_cell(diffs, group, lab, "B", "dir1")]
+        lines.append(" & ".join([lab] + cells) + r" \\")
     spread = diffs[diffs["group"] == "spread_across_models"]
     if len(spread):
         lines.append(r"\midrule")
-        for k, setting in enumerate(("Base", "ABTT")):
+        for setting in ("Base", "ABTT"):
             cells = []
-            for task, metric in (("A", "auroc"), ("B", "assign"), ("B", "dir1")):
+            for task, metric in (("A", "auroc"), ("B", "dir1")):
                 sub = spread[(spread["label"] == setting) & (spread["task"] == task)
                              & (spread["metric"] == metric)]
                 cells.append("--" if not len(sub) else
                              f"{_num(sub.iloc[0]['estimate'], metric)} "
                              f"{_ci(sub.iloc[0]['ci_lo'], sub.iloc[0]['ci_hi'], metric)}")
-            lines.append(" & ".join(["Spread over six models" if k == 0 else "", setting]
-                                    + cells) + r" \\")
+            lines.append(" & ".join([f"Spread, {SETTING_TEX.get(setting, setting)}"] + cells)
+                         + r" \\")
     caption = (
-        "Paired differences between headline cells at train-selected layers, with intervals "
-        "in brackets. Centering rows use each column's ABTT layer. Spread: largest minus "
-        "smallest of the six zero-shot models. Routing in points. Differences use unrounded "
-        "cells, so they can differ by one last digit from printed-cell differences. "
-        + _boot_pointer(info)
+        "Paired differences in verification AUROC and identification accuracy (points), ABTT "
+        "minus uncorrected (Uncorr.), at train-selected layers, with 95\\% bootstrap intervals. "
+        "Spread is the highest minus the lowest of the six encoders. Differences use unrounded "
+        "values."
     )
     lines += [r"\bottomrule", r"\end{tabular}", f"\\caption{{{caption}}}",
               r"\label{tab:headline_ci_diffs}", r"\end{table*}"]
@@ -256,7 +241,7 @@ def render_pq(pq: pd.DataFrame, info: Dict, sweep: Optional[pd.DataFrame]) -> st
         r"\begin{tabular}{llrlrlrr}",
         r"\toprule",
         r"\textbf{Model} & \textbf{Setting} & \textbf{L} & Exist./new AUROC "
-        r"& Assign. & Oracle gap & Exact & Skew \\",
+        r"& Det. & Oracle gap & Exact & Skew \\",
         r"\midrule",
     ]
     order = [("Base", "baseline"), ("Base @ ABTT L", "baseline"),
@@ -287,7 +272,7 @@ def render_pq(pq: pd.DataFrame, info: Dict, sweep: Optional[pd.DataFrame]) -> st
             picked.pop(1)
         for k, (name, r) in enumerate(picked):
             cells = [
-                m if k == 0 else "", name, str(int(r["layer"])),
+                m if k == 0 else "", SETTING_TEX.get(name, name), str(int(r["layer"])),
                 f"{r['ev_auroc']:.3f} {_ci(r['ev_auroc_lo'], r['ev_auroc_hi'], 'auroc')}",
                 _num(r["assign"], "assign"),
                 f"{_signed(r['oracle_gap_assign'], 'assign')} "
@@ -299,12 +284,12 @@ def render_pq(pq: pd.DataFrame, info: Dict, sweep: Optional[pd.DataFrame]) -> st
         lines.append(r"\addlinespace")
     lines[-1] = r"\bottomrule"
     caption = (
-        "Routing checks at the headline routing cells of the three embedding-trained "
-        "encoders: Base and ABTT at their train-selected layers (L), baseline and centering "
+        "Identification checks at the headline identification cells of the three embedding-trained "
+        "encoders: Uncorr.\\ and ABTT at their train-selected layers (L), uncorrected and centering "
         "($D=0$) at the ABTT layer. Exist./new AUROC: threshold-free, from each witness's "
-        "maximum cosine. Assign.: assignment accuracy (\\%) at the threshold $\\tau$ fit on "
-        "training pairs. Oracle gap: accuracy at the best test threshold minus Assign. "
-        "Exact: Assign. with $\\tau$ at the exact training best-F1 cut. Skew: "
+        "maximum cosine. Det.: detection accuracy (\\%) at the threshold $\\tau$ fit on "
+        "training pairs. Oracle gap: accuracy at the best test threshold minus Det. "
+        "Exact: Det. with $\\tau$ at the exact training best-F1 cut. Skew: "
         "skewness of the 10-occurrence distribution "
         "\\citep{radovanovic2010hubs}. Brackets: 95\\% bootstrap intervals."
     )

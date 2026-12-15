@@ -676,7 +676,7 @@ def _span(values: Sequence[float]) -> str:
 def caption(w: pd.DataFrame, rows: Sequence[Tuple[str, pd.Series]]) -> str:
     """Caption of tab:e1_coordinate_ablation; its counts and ranges are read from the data."""
     text = (
-        r"\caption{Coordinate ablation at each model's lowest-AUROC baseline layer (L), fit on "
+        r"\caption{Coordinate ablation at each model's lowest-AUROC uncorrected layer (L), fit on "
         r"training embeddings. Std.: per-coordinate standardization; "
         r"$D{=}0$: centering alone, which leaves top-PC share unchanged by definition. "
         r"Figure~\ref{fig:e1_k_sweep} extends the zeroing to 400 coordinates. ")
@@ -708,10 +708,10 @@ def write_table(w: pd.DataFrame, path: Path) -> List[str]:
              r" & & & \multicolumn{4}{c}{Zeroed, ranked by mean $|x|$} & "
              r"\multicolumn{4}{c}{Zeroed, ranked by variance} & & & & \\",
              r"\cmidrule(lr){4-7}\cmidrule(lr){8-11}",
-             r"Model & L & Base & 1 & 3 & 5 & 10 & 1 & 3 & 5 & 10 & Std. & $D{=}0$ & "
+             r"Model & L & Uncorr. & 1 & 3 & 5 & 10 & 1 & 3 & 5 & 10 & Std. & $D{=}0$ & "
              r"ABTT$_{D=1}$ & ABTT$_{D=3}$ \\",
              r"\midrule"]
-    for i, (title, prefix) in enumerate((("Test ranking AUROC", "auc"),
+    for i, (title, prefix) in enumerate((("Test verification AUROC", "auc"),
                                          ("Top-PC share of the training vectors", "pc1"))):
         if i:
             lines.append(r"\midrule")

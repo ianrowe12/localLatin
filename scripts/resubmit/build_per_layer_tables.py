@@ -582,13 +582,17 @@ PER_LAYER_METHODS = ["baseline", "abtt_optimal"]
 PER_LAYER_COLUMNS = [
     ("aucroc", r"AUROC", "taskA"),
     ("gap", r"Cos.\ gap", "taskA"),
-    ("dir_acc_at_1", r"DirAcc@1", "taskB"),
-    ("overall_assignment_acc", r"Assign.", "taskB"),
+    ("dir_acc_at_1", r"Acc.", "taskB"),
+    ("overall_assignment_acc", r"Det.", "taskB"),
     ("existing_acc", r"Existing dec.", "taskB"),
     ("new_acc", r"New dec.", "taskB"),
 ]
+# The printed columns: (metric column, scale, decimals). Verification AUROC as a fraction,
+# identification accuracy in percent. The other PER_LAYER_COLUMNS stay in the audit CSV.
+PER_LAYER_PRINTED = [("aucroc", 1.0, 3), ("dir_acc_at_1", 100.0, 1)]
 RANK_MARK = r"$^{\ast}$"
-ROUTE_MARK = r"$^{\dagger}$"
+ROUTE_MARK = r"$^{\ddagger}$"
+BOTH_MARKS = r"$^{\ast\ddagger}$"
 
 
 def emit_per_layer_combined(
@@ -598,18 +602,19 @@ def emit_per_layer_combined(
     out_audit: Path,
     caption: str,
     label: str,
-    placement: str = "t",
+    placement: str = "!htbp",
+    arraystretch: float | None = None,
 ) -> pd.DataFrame:
-    """Emit the merged Base-vs-ABTT per-layer record for one model group.
+    """Emit the merged Uncorr.-vs-ABTT per-layer record for one model group: verification
+    AUROC and identification accuracy (%), each uncorrected and with ABTT.
 
-    ``placement`` is the float specifier; the 64-row group uses ``p`` because it
-    is too tall for a top float (appendix trim review).
+    ``placement`` is the float specifier; the 64-row group uses ``p`` because it is too tall
+    for a top float, and ``arraystretch`` tightens its rows.
 
-    Two marks on the layer: ``RANK_MARK`` on the train-selected ranking layer
-    (argmax of training AUROC under ABTT) and ``ROUTE_MARK`` on the
-    train-selected routing layer (argmax of training DirAcc@1 under ABTT), the
-    ABTT layers of ``tab:selected_layers``. On a marked row the ABTT cells of
-    that task's columns are bold; Base cells never are.
+    Two marks on the layer: ``RANK_MARK`` on the train-selected verification layer (argmax
+    of training AUROC under ABTT) and ``ROUTE_MARK`` on the train-selected identification
+    layer (argmax of training DirAcc@1 under ABTT), the ABTT layers of
+    ``tab:selected_layers``. The audit CSV keeps every PER_LAYER_COLUMNS metric.
     """
     metrics = [m for m, _, _ in PER_LAYER_COLUMNS]
     wide = _pivot(df, models, PER_LAYER_METHODS, metrics)
@@ -625,50 +630,36 @@ def emit_per_layer_combined(
     wide = wide.rename(columns={"train_selected": "route_selected"})
     wide.to_csv(out_audit, index=False)
 
-    ncols = 2 + 2 * len(PER_LAYER_COLUMNS)
-    n_rank = sum(1 for _, _, t in PER_LAYER_COLUMNS if t == "taskA")
-    rank_end = 2 + 2 * n_rank
-    lines: list[str] = [r"\begin{table*}[" + placement + "]", r"\centering", r"\scriptsize",
-                        r"\setlength{\tabcolsep}{3pt}",
-                        r"\begin{tabular}{ll" + "c" * (ncols - 2) + r"}", r"\toprule"]
-    lines.append(
-        r"\multicolumn{2}{c}{}"
-        + rf" & \multicolumn{{{rank_end - 2}}}{{c}}{{\textbf{{Ranking}}}}"
-        + rf" & \multicolumn{{{ncols - rank_end}}}{{c}}{{\textbf{{Routing}}}} \\"
-    )
-    lines.append(rf"\cmidrule(lr){{3-{rank_end}}}\cmidrule(lr){{{rank_end + 1}-{ncols}}}")
-    lines.append(
-        " & ".join(["", ""] + [rf"\multicolumn{{2}}{{c}}{{{h}}}" for _, h, _ in PER_LAYER_COLUMNS])
-        + r" \\"
-    )
-    lines.append(
-        "".join(
-            rf"\cmidrule(lr){{{3 + 2 * k}-{4 + 2 * k}}}" for k in range(len(PER_LAYER_COLUMNS))
-        )
-    )
-    lines.append(
-        " & ".join([r"\textbf{Model}", r"\textbf{Layer}"] + ["Base", "ABTT"] * len(PER_LAYER_COLUMNS))
-        + r" \\"
-    )
-    lines.append(r"\midrule")
+    lines: list[str] = [r"\begin{table*}[" + placement + "]", r"\centering", r"\small"]
+    if arraystretch is not None:
+        lines.append(r"\renewcommand{\arraystretch}{" + f"{arraystretch:g}" + "}")
+    lines += [
+        r"\begin{tabular}{@{}ll*{4}{>{\centering\arraybackslash}p{5.2em}}@{}}",
+        r"\toprule",
+        r"& & \multicolumn{2}{c}{Verification AUROC} & "
+        r"\multicolumn{2}{c}{Identification accuracy (\%)} \\",
+        r"\cmidrule(lr){3-4}\cmidrule(l){5-6}",
+        r"Model & Layer & Uncorr. & ABTT & Uncorr. & ABTT \\",
+        r"\midrule",
+    ]
+
+    def fmt(x: float, scale: float, decimals: int) -> str:
+        return "--" if pd.isna(x) else f"{scale * x:.{decimals}f}"
 
     prev_model = None
     for i, row in wide.iterrows():
         if prev_model is not None and row["model"] != prev_model:
             lines.append(r"\midrule")
         is_rank, is_route = i in rank_rows, i in route_rows
-        marks = (RANK_MARK if is_rank else "") + (ROUTE_MARK if is_route else "")
-        if is_rank and is_route:
-            marks = r"$^{\ast\dagger}$"
+        marks = BOTH_MARKS if is_rank and is_route else \
+            RANK_MARK if is_rank else ROUTE_MARK if is_route else ""
         cells = [
             "" if prev_model == row["model"] else row["model_display"],
             str(int(row["layer"])) + marks,
         ]
-        for metric, _, task in PER_LAYER_COLUMNS:
-            selected = is_rank if task == "taskA" else is_route
+        for metric, scale, decimals in PER_LAYER_PRINTED:
             for method in PER_LAYER_METHODS:
-                bold = selected and method == "abtt_optimal"
-                cells.append(_bold(_fmt3(row[f"{metric}__{method}"]), bold))
+                cells.append(fmt(row[f"{metric}__{method}"], scale, decimals))
         lines.append(" & ".join(cells) + r" \\")
         prev_model = row["model"]
 
@@ -740,7 +731,7 @@ def emit_sif_collapsed(
 
     lines = [r"\begin{table}[t]", r"\centering", r"\scriptsize",
              r"\setlength{\tabcolsep}{3pt}", r"\begin{tabular}{lrcccr}", r"\toprule",
-             r"\textbf{Model} & $n$ & Base & SIF & ABTT & \makecell{SIF\\share (\%)} \\",
+             r"\textbf{Model} & $n$ & Uncorr. & SIF & ABTT & \makecell{SIF\\share (\%)} \\",
              r"\midrule"]
     for _, r in summary.iterrows():
         lines.append(
@@ -790,27 +781,22 @@ CAP_RANK_SINGLE_MAIN = (
 
 
 def _per_layer_caption(models: str) -> str:
-    """Self-contained caption of a merged per-layer table (appendix trim B1, E1)."""
+    """Caption of the merged per-layer table of the T5 encoders."""
     return (
-        rf"Per-layer test results for {models}, accuracies as fractions. "
-        r"Base: mean-pooled hidden states without correction; ABTT: fit on training "
-        r"embeddings, with $D$ chosen per layer on the training split, as is the routing "
-        r"threshold $\tau$. "
-        r"Existing dec., New dec.: accuracy of the existing-versus-new decision on "
-        r"existing and on new test witnesses, which Assign.\ pools. "
-        rf"{RANK_MARK}, {ROUTE_MARK}: the ABTT train-selected ranking and routing layers "
-        r"(Table~\ref{tab:selected_layers} also lists the Base layers), with that task's "
-        r"ABTT cells in bold."
+        rf"Verification AUROC and identification accuracy (\%) at every layer of {models}, "
+        r"uncorrected (Uncorr.) and with ABTT. "
+        rf"{RANK_MARK} and {ROUTE_MARK} mark the train-selected ABTT layers for verification "
+        r"and identification."
     )
 
 
 CAP_SIF_COLLAPSED = (
-    r"Test ranking AUROC over the collapsed layers ($n$; baseline AUROC below 0.70) "
+    r"Test verification AUROC over the collapsed layers ($n$; uncorrected AUROC below 0.70) "
     r"of LaTa, PhilTa and mT5-base: median, with the range below. "
     r"SIF only reweights tokens before mean pooling and removes no direction; "
     r"ABTT ($D$ chosen per layer on the training split) is the per-layer record of "
     r"Table~\ref{tab:per_layer_t5}. "
-    r"SIF share: median over the collapsed layers of the percentage of the Base-to-ABTT "
+    r"SIF share: median over the collapsed layers of the percentage of the Uncorr.-to-ABTT "
     r"gain that SIF recovers."
 )
 
@@ -1025,11 +1011,12 @@ def main() -> None:
         out_tex=tex_dir / "per_layer_emb.tex",
         out_audit=audit_dir / "per_layer_emb.csv",
         caption=(
-            rf"Per-layer test results for {CAP_APPENDIX_MODELS}. Columns, marks and bold "
-            r"as in Table~\ref{tab:per_layer_t5}."
+            r"Verification AUROC and identification accuracy (\%) at every layer of LaBSE, "
+            r"Qwen3-0.6B and KaLM-mini. Columns and marks as in Table~\ref{tab:per_layer_t5}."
         ),
         label="tab:per_layer_emb",
         placement="p",
+        arraystretch=0.95,
     )
     emit_sif_collapsed(
         taskA_df,

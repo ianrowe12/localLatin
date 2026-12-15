@@ -467,7 +467,7 @@ def test_five_seed_values_are_printed_cells_not_comments(tmp_path):
     # The CSV's "(pre-trained)" rows print as "(zero-shot)" (consistency review C18).
     row = next(l for l in tex.splitlines() if l.startswith("LaTa (zero-shot) &"))
     assert row.endswith(r"& 73.1 $\pm$ 1.0 \\")
-    assert ("Test scores; routing in percent; last column: mean $\\pm$ s.d.\\ over five "
+    assert ("Test scores; identification in percent; last column: mean $\\pm$ s.d.\\ over five "
             "reseedings.") in tex
     assert "(pre-trained)" not in tex
 
@@ -490,8 +490,8 @@ def test_takeaway_gives_each_model_its_own_five_seed_verdict(tmp_path):
                                _mseed("Qwen/Qwen3-Embedding-0.6B", 0.923)),
     ])
     assert (
-        "Fine-tuning raises ranking AUROC and ABTT lowers it in point estimate; "
-        "on reseeded routing, fine-tuned ABTT ties zero-shot ABTT for LaTa and "
+        "Fine-tuning raises verification AUROC and ABTT lowers it in point estimate; "
+        "on reseeded identification, fine-tuned ABTT ties zero-shot ABTT for LaTa and "
         "exceeds it for Qwen3-0.6B.}"
     ) in tex
 
@@ -501,7 +501,7 @@ def test_takeaway_drops_the_abtt_clause_when_abtt_helps_a_fine_tuned_row(tmp_pat
         ceiling.CeilingSection("LaTa", _four_row_comparison("LaTa", ft_abtt_auc=0.99),
                                None, None),
     ])
-    assert "Fine-tuning raises ranking AUROC.}" in tex
+    assert "Fine-tuning raises verification AUROC.}" in tex
     assert "lowers it" not in tex
 
 
@@ -528,9 +528,9 @@ def test_bare_rebuild_reproduces_the_committed_table(tmp_path, monkeypatch):
 
 COMMITTED_CAPTION = (
     r"\caption{Fine-tuning ceiling for LaTa, Qwen3-0.6B and KaLM-mini on 499 training "
-    r"pairs; layers as in Table~\ref{tab:selected_layers}. Test scores; routing in percent; "
-    r"last column: mean $\pm$ s.d.\ over five reseedings. Fine-tuning raises ranking "
-    r"AUROC and ABTT lowers it in point estimate; on reseeded routing, fine-tuned ABTT "
+    r"pairs; layers as in Table~\ref{tab:selected_layers}. Test scores; identification in percent; "
+    r"last column: mean $\pm$ s.d.\ over five reseedings. Fine-tuning raises verification "
+    r"AUROC and ABTT lowers it in point estimate; on reseeded identification, fine-tuned ABTT "
     r"ties zero-shot ABTT for LaTa and exceeds it for Qwen3-0.6B and KaLM-mini.}"
 )
 

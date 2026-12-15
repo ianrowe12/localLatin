@@ -2,13 +2,12 @@
 % python scripts/paper/reframe/d2_controls.py --stage render
 \begin{table*}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
+\small
 \begin{tabular}{@{}rcccccccccc@{}}
 \toprule
 & \multicolumn{2}{c}{LaBERTa} & \multicolumn{2}{c}{PhilBERTa} & \multicolumn{2}{c}{T5-base} & \multicolumn{2}{c}{T5-v1.1-base} & \multicolumn{2}{c}{T5-efficient-base} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
-Layer & Base & ABTT & Base & ABTT & Base & ABTT & Base & ABTT & Base & ABTT \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+Layer & Uncorr. & ABTT & Uncorr. & ABTT & Uncorr. & ABTT & Uncorr. & ABTT & Uncorr. & ABTT \\
 \midrule
 1 & 0.826 & 0.974 & 0.893 & 0.976 & 0.855 & 0.981 & 0.848 & 0.970 & 0.820 & 0.975 \\
 2 & 0.832 & 0.977 & 0.905 & 0.977 & 0.864 & 0.981 & 0.489 & 0.969 & 0.822 & 0.968 \\
@@ -24,6 +23,6 @@ Layer & Base & ABTT & Base & ABTT & Base & ABTT & Base & ABTT & Base & ABTT \\
 12 & 0.910 & 0.967 & 0.923 & 0.976 & 0.843 & 0.973 & 0.772 & 0.959 & 0.827 & 0.964 \\
 \bottomrule
 \end{tabular}
-\caption{Test ranking AUROC of the four controls (LaBERTa, PhilBERTa, T5-base and T5-v1.1-base) and of T5-efficient-base, an added checkpoint rather than a fifth control. Base: mean-pooled hidden states without correction. ABTT: fit on training passages, with $D$ chosen per layer on training DirAcc@1 as for the panel. Nine of these 60 layers stay below the panel's band (0.962 to 0.987): seven of T5-v1.1-base, one of T5-base and one of T5-efficient-base.}
+\caption{Verification AUROC at every layer of the four control models and T5-efficient-base, on uncorrected embeddings (Uncorr.) and with ABTT. ABTT is fit as for the six main models.}
 \label{tab:d2_controls_abtt}
 \end{table*}

@@ -4,11 +4,14 @@ all thirteen models, rendered from committed result files only (no embeddings, n
 
 Outputs (``overleaf_drafts/tables/``):
 
-``models_main.tex``    T1, label ``tab:models``: the eleven main-text models, grouped by embedding
-                       training and, for the raw T5 encoders, by layout; lowest
-                       baseline AUROC (layer), peak top-PC share, number of collapsed layers.
-``all_models.tex``     appendix, label ``tab:all_models``: all thirteen models with the fuller
-                       statistics and the checkpoint facts.
+``models_main.tex``    T1, label ``tab:models`` (two columns wide): the eleven main-text models in
+                       four groups (pretrained-only T5 v1.1 architecture, original T5
+                       architecture, encoder-only siblings, embedding-trained) separated by
+                       rules; Architecture and Training columns; the collapsed layers as a
+                       range; lowest uncorrected AUROC; highest top-PC share.
+``all_models.tex``     appendix, label ``tab:all_models``: all thirteen models with their
+                       architecture, embedding training, tied embeddings and uncorrected
+                       layer statistics.
 ``predictions.tex``    T2, label ``tab:predictions`` (one column, terse cells): each
                        localization test of Section 6, what
                        the account under test expects, the outcome with its key number, and
@@ -16,12 +19,13 @@ Outputs (``overleaf_drafts/tables/``):
                        the run, as an expectation or as a rival account's decision rule
                        (``reframe_handoff_20260927.md`` and the frozen rules of
                        ``reframe_e2.md``); the other rows are controls or observations added after.
-``headline_main.tex``  T3, label ``tab:headline``: ranking AUROC and routing DirAcc@1, baseline and
-                       ABTT for the six panel encoders (with bootstrap intervals), the three
-                       fine-tuned encoders (intervals only in tab:headline_ci) and the
-                       character n-gram reference (with its interval). A down arrow marks each
-                       ABTT cell whose paired "n-grams minus ABTT" interval (headline_ci_diffs.csv,
-                       printed in tab:headline_ci_diffs) excludes zero at printed precision.
+``headline_main.tex``  T3, label ``tab:headline``: identification accuracy, uncorrected and ABTT,
+                       for the six panel encoders at their train-selected layers, a rule
+                       between the pretrained-only and the embedding-trained encoders, the
+                       paired "ABTT minus uncorrected" gain (headline_ci_diffs.csv; its
+                       95% interval is checked, not printed), and the uncorrected accuracy
+                       of the three fine-tuned encoders (headline_ci.csv, "<model>
+                       (fine-tuned)" rows).
 
 Inputs (all committed):
   runs/active/reframe/p2x2/p2x2_layers.csv                 the twelve-layer controls, per layer
@@ -34,7 +38,7 @@ Inputs (all committed):
   runs/active/reframe/e2/e2_token_ablation.csv             token ablation and mass-matched control
   runs/active/reframe/e2/e2_direction_audit.csv            Spearman of the PC1 score with log length
   docs/research/data/reframe_ci_pq/headline_ci.csv, run_info.json   headline cells and intervals
-  docs/research/data/reframe_ci_pq/headline_ci_diffs.csv          paired differences (T3 markers)
+  docs/research/data/reframe_ci_pq/headline_ci_diffs.csv          paired differences (T3 gains)
 plus ``CHECKPOINTS`` below: feed-forward type and width and embedding tying, read from each
 checkpoint's Hugging Face ``config.json`` on 2026-10-02 (not stored in any repo file).
 
@@ -124,12 +128,10 @@ CHECKPOINTS: Dict[str, Tuple[str, int, str]] = {
     "KaLM-mini": ("gated SiLU", 4864, "yes"),
 }
 
-GROUPS_MAIN = [
-    ("v11", "Raw T5 encoders, T5 v1.1 layout"),
-    ("orig", "Raw T5 encoders, original layout"),
-    ("enc", "Raw encoder-only siblings"),
-    ("emb", "Embedding-trained"),
-]
+# T1 row groups, in order, separated by rules. Architecture column: the two pretrained-only T5
+# groups name their architecture; the other rows spell out MODELS' type (Enc. or Dec.).
+GROUPS_MAIN = ("v11", "orig", "enc", "emb")
+ARCH_T1 = {"v11": "T5 v1.1", "orig": "Original T5", "Enc.": "Encoder-only", "Dec.": "Decoder-only"}
 
 
 # --------------------------------------------------------------------------- loading
@@ -228,77 +230,75 @@ def render_models_main(summ: pd.DataFrame) -> str:
     n_v11 = [int(summ.loc[m, "n_collapsed"]) for m in v11]
     if min(n_v11) == 0 or any(summ.loc[m, "n_collapsed"] for m in others):
         raise SystemExit("the T1 caption assumes that exactly the T5 v1.1-layout rows collapse")
-    lines = [HEADER.rstrip("\n"), r"\begin{table}[t]", r"\centering", r"\footnotesize",
-             r"\setlength{\tabcolsep}{2.8pt}", r"\begin{tabular}{@{}llrccr@{}}", r"\toprule",
-             r"Model & Type & L & AUROC$_{\min}$ ($\ell$) & PC1$_{\max}$ & Coll. \\",
+    lines = [HEADER.rstrip("\n"), r"\begin{table*}[t]", r"\centering", r"\small",
+             r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llcccc@{}}", r"\toprule",
+             r"Model & Architecture & Embedding-trained & Collapsed layers & Lowest AUROC & "
+             r"Highest top-PC share \\",
              r"\midrule"]
-    for gi, (group, label) in enumerate(GROUPS_MAIN):
+    for gi, group in enumerate(GROUPS_MAIN):
         names = [m for m in MAIN_MODELS if MODELS[m][3] == group]
         if gi:
-            lines.append(r"\addlinespace")
-        lines.append(r"\multicolumn{6}{@{}l}{\emph{" + label + r"}} \\")
+            lines.append(r"\midrule")
         for m in names:
             x = summ.loc[m]
-            lines.append(f"{m} & {MODELS[m][1]} & {int(x['n_layers'])} & "
-                         f"{_f3(x['auroc_min'])} ({int(x['auroc_min_layer'])}) & "
-                         f"{_f3(x['pc1_max'])} & {int(x['n_collapsed'])} \\\\")
-    lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{The " + _WORDS[len(MAIN_MODELS)] + r" main-text models, read as "
-              r"mean-pooled hidden states with no "
-              r"correction. Type: T5 encoder (T5), encoder-only (Enc.) or decoder (Dec.). "
-              r"L: blocks read. AUROC$_{\min}$: "
-              r"lowest test ranking AUROC over layers, at layer $\ell$. PC1$_{\max}$: peak "
-              r"top-PC share of training embeddings. Coll.: number of collapsed layers. "
-              r"Only the " + _WORDS[len(v11)] + r" raw T5 encoders with the T5 v1.1 layout "
+            arch = ARCH_T1[group] if group in ARCH_T1 else ARCH_T1[MODELS[m][1]]
+            emb = "Yes" if MODELS[m][2] != "none" else "No"
+            coll = x["collapsed_layers"]  # the appendix "Coll." ranges, from the same layers
+            if "," in coll:
+                raise SystemExit(f"T1 prints one range of collapsed layers; {m} has {coll}")
+            lines.append(f"{m} & {arch} & {emb} & {coll} & {_f3(x['auroc_min'])} & "
+                         f"{_f3(x['pc1_max'])} \\\\")
+    lines += [r"\bottomrule", r"\end{tabular*}",
+              r"\caption{Collapsed layers, lowest test verification AUROC and highest top-PC "
+              r"share over layers for the " + _WORDS[len(MAIN_MODELS)] + r" models, on "
+              r"uncorrected embeddings. A collapsed layer has an AUROC below " + f"{COLLAPSE:.2f}"
+              + r". Only the " + _WORDS[len(v11)] + r" models with the T5 v1.1 architecture "
               r"collapse.}",
-              r"\label{tab:models}", r"\end{table}"]
+              r"\label{tab:models}", r"\end{table*}"]
     return "\n".join(lines) + "\n"
 
 
 def render_all_models(summ: pd.DataFrame) -> str:
-    lines = [HEADER.rstrip("\n"), r"\begin{table*}[t]", r"\centering", r"\footnotesize",
-             r"\setlength{\tabcolsep}{1.8pt}", r"\begin{tabular}{@{}lllllrccccll@{}}", r"\toprule",
-             r"& & & \multicolumn{3}{c}{Checkpoint} & \multicolumn{4}{c}{Over layers} & "
-             r"\multicolumn{2}{c}{Layers} \\",
-             r"\cmidrule(lr){4-6}\cmidrule(lr){7-10}\cmidrule(lr){11-12}",
-             r"Model & Type & Emb.\ obj. & Feed-forward & $d_\mathrm{ff}$ & Tied & "
-             r"AUROC$_{\min}$ & PC1$_{\max}$ & Rank$_{\min}$ & Mean cos. & "
-             r"Coll. & PC1$\ge$" + f"{HIGH_PC1:.2f}" + r" \\",
+    """Appendix table of all thirteen models: architecture, embedding training, tied output
+    embeddings and the uncorrected layer statistics, grouped as in T1, with the two models that
+    are not in T1 last."""
+    lines = [HEADER.rstrip("\n"), r"\begin{table*}[t]", r"\centering", r"\small",
+             r"\setlength{\tabcolsep}{3.8pt}", r"\begin{tabular}{@{}llccccccc@{}}", r"\toprule",
+             r"Model & Architecture & \makecell{Embedding-\\trained} & \makecell{Tied\\embeddings} & "
+             r"\makecell{Lowest\\AUROC} & \makecell{Highest\\top-PC\\share} & "
+             r"\makecell{Mean\\pairwise\\cosine} & \makecell{Collapsed\\layers} & "
+             r"\makecell{Layers with\\top-PC share\\$\ge$ " + f"{HIGH_PC1:.2f}" + r"} \\",
              r"\midrule"]
-    blocks = [("Main text", [m for m in ALL_MODELS if m in MAIN_MODELS]),
-              ("Appendix only", [m for m in ALL_MODELS if m not in MAIN_MODELS])]
-    for bi, (label, names) in enumerate(blocks):
-        if bi:
+    groups = [[m for m in MAIN_MODELS if MODELS[m][3] == g] for g in GROUPS_MAIN]
+    groups.append([m for m in ALL_MODELS if m not in MAIN_MODELS])
+    for gi, names in enumerate(groups):
+        if gi:
             lines.append(r"\midrule")
-        lines.append(r"\multicolumn{12}{@{}l}{\emph{" + label + r"}} \\")
         for m in names:
             x = summ.loc[m]
-            ff, dff, tied = CHECKPOINTS[m]
+            kind, group = MODELS[m][1], MODELS[m][3]
+            if kind == "T5":
+                arch = ARCH_T1["v11"] if group == "v11" else ARCH_T1["orig"]
+            else:
+                arch = ARCH_T1[kind]
+            emb = "Yes" if MODELS[m][2] != "none" else "No"
+            tied = CHECKPOINTS[m][2]
+            tied = tied if tied == "n/a" else tied.capitalize()
             lines.append(
-                f"{m} & {MODELS[m][1]} & {MODELS[m][2]} & {ff} & {dff} & {tied} & "
+                f"{m} & {arch} & {emb} & {tied} & "
                 f"{_f3(x['auroc_min'])} ({int(x['auroc_min_layer'])}) & "
                 f"{_f3(x['pc1_max'])} ({int(x['pc1_max_layer'])}) & "
-                f"{x['erank_min']:.2f} ({int(x['erank_min_layer'])}) & "
                 f"{x['cos_min']:.2f}--{x['cos_max']:.2f} & "
                 f"{x['collapsed_layers']} & {x['high_pc1_layers']} \\\\")
-    def tt(hf_id: str) -> str:  # break points after "/" and "-" for the long ids
-        t = hf_id.replace("_", r"\_").replace("/", r"/\allowbreak{}")
-        return r"\texttt{" + t.replace("-", r"-\allowbreak{}") + "}"
-    ids = "; ".join(f"{m}, {tt(MODELS[m][0])}" for m in ALL_MODELS)
     floor = float(summ["pc1_min_collapsed"].min())
     if floor < HIGH_PC1:
         raise SystemExit(f"a collapsed layer has top-PC share {floor:.3f} < {HIGH_PC1}")
+    n_extra = len(ALL_MODELS) - len(MAIN_MODELS)
     lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{All thirteen models, read on the Latin corpus as mean-pooled hidden "
-              r"states with no correction; Type, AUROC$_{\min}$ and PC1$_{\max}$ as in "
-              r"Table~\ref{tab:models}, each extreme followed by its layer. Emb.\ obj.: "
-              r"embedding objective trained after pretraining, if any. Checkpoint columns follow "
-              r"each configuration file (T5-base, T5-efficient-base, LaBERTa and PhilBERTa leave "
-              r"tying at the library default, tied; n/a: no output head). Rank$_{\min}$ and Mean "
-              r"cos.: lowest entropy effective rank and range of mean pairwise cosine, on "
-              r"training embeddings. Layers: the "
-              r"layers collapsed or with top-PC share of at least " + f"{HIGH_PC1:.2f}" + r". "
-              r"Checkpoints: " + ids + r".}",
+              r"\caption{Architecture and uncorrected layer statistics of the "
+              + _WORDS[len(ALL_MODELS)] + r" models, taken over layers. A number in parentheses "
+              r"is the layer of the value before it. The last " + _WORDS[n_extra] + r" models "
+              r"are not in Table~\ref{tab:models}. n/a: no output embeddings.}",
               r"\label{tab:all_models}", r"\end{table*}"]
     return "\n".join(lines) + "\n"
 
@@ -489,9 +489,8 @@ def render_predictions(x: Dict[str, float]) -> str:
 
 
 # --------------------------------------------------------------------------- T3
-FT_ROWS = [("LaTa (fine-tuned)", "LaTa"), ("Qwen3-0.6B (fine-tuned)", "Qwen3-0.6B"),
-           ("KaLM-mini (fine-tuned)", "KaLM-mini")]
-LEX_ROW = ("TF-IDF char 3-5", "Char.\\ n-grams")
+# BM25 over words is the paper's only lexical baseline, reported by identification accuracy.
+LEX_ROW = ("BM25 (word)", "BM25")
 
 
 def _cell(ci: pd.DataFrame, task: str, row: str, setting: str, metric: str) -> pd.Series:
@@ -513,26 +512,6 @@ def _int(lo: float, hi: float, metric: str) -> str:
     return f"[{a},{b}]"
 
 
-BELOW = r"$^{\downarrow}$"  # T3 marker: below the n-gram reference, paired interval excluding zero
-
-
-def below_reference(diffs: pd.DataFrame) -> set:
-    """(model, metric) of the panel ABTT cells that sit below the character n-gram reference
-    with a paired 95% interval excluding zero, judged at the precision Table
-    tab:headline_ci_diffs prints (three decimals for AUROC, one for DirAcc@1 points), so a
-    lower bound that prints as 0.000 counts as touching zero, as the text says."""
-    sub = diffs[diffs["group"] == "tfidf_minus_abtt"]
-    out = set()
-    for m in PANEL:
-        for task, metric in (("A", "auroc"), ("B", "dir1")):
-            row = sub[(sub["label"] == m) & (sub["task"] == task) & (sub["metric"] == metric)]
-            if len(row) != 1:
-                raise SystemExit(f"headline_ci_diffs.csv: {len(row)} rows for {m}/{task}/{metric}")
-            if float(_num(row.iloc[0]["ci_lo"], metric)) > 0:
-                out.add((m, metric))
-    return out
-
-
 def headline_numbers(ci: pd.DataFrame) -> Dict[str, float]:
     """Spreads across the six panel encoders, from the printed (rounded) values."""
     out = {}
@@ -543,72 +522,60 @@ def headline_numbers(ci: pd.DataFrame) -> Dict[str, float]:
             out[f"{metric}_{setting}_spread"] = round(max(vals) - min(vals), 3 if metric == "auroc" else 1)
             out[f"{metric}_{setting}_min"] = min(vals)
             out[f"{metric}_{setting}_max"] = max(vals)
-    lex = {metric: float(_num(_cell(ci, task, LEX_ROW[0], "ref", metric)["estimate"], metric))
-           for task, metric in (("A", "auroc"), ("B", "dir1"))}
-    out.update(lex_auroc=lex["auroc"], lex_dir1=lex["dir1"])
+    out["lex_dir1"] = float(_num(_cell(ci, "B", LEX_ROW[0], "ref", "dir1")["estimate"], "dir1"))
     return out
 
 
+def _gain(diffs: pd.DataFrame, m: str) -> pd.Series:
+    """The paired "ABTT minus uncorrected" identification gain of panel model ``m``."""
+    sub = diffs[(diffs["group"] == "abtt_minus_base") & (diffs["label"] == m)
+                & (diffs["task"] == "B") & (diffs["metric"] == "dir1")]
+    if len(sub) != 1:
+        raise SystemExit(f"headline_ci_diffs.csv: {len(sub)} abtt_minus_base rows for {m}/B/dir1")
+    return sub.iloc[0]
+
+
 def render_headline(ci: pd.DataFrame, info: Dict, diffs: pd.DataFrame) -> str:
-    below = below_reference(diffs)
-
-    def pair(row: str, setting: str) -> Tuple[List[str], List[str]]:
-        vals, ints = [], []
-        for task, metric in (("A", "auroc"), ("B", "dir1")):
-            c = _cell(ci, task, row, setting, metric)
-            mark = BELOW if setting == "ABTT" and (row, metric) in below else ""
-            vals.append(_num(c["estimate"], metric) + mark)
-            ints.append(_int(c["ci_lo"], c["ci_hi"], metric))
-        return vals, ints
-
-    def body(label: str, row: str, intervals: bool = True) -> List[str]:
-        (a0, b0), (ia0, ib0) = pair(row, "Base")
-        (a1, b1), (ia1, ib1) = pair(row, "ABTT")
-        out = [f"{label} & {a0} & {a1} & {b0} & {b1} \\\\"]
-        if intervals:  # the fine-tuned rows print none; Table tab:headline_ci has them
-            out.append(r" & {\scriptsize " + ia0 + r"} & {\scriptsize " + ia1
-                       + r"} & {\scriptsize " + ib0 + r"} & {\scriptsize " + ib1 + r"} \\")
-        return out
-
     x = headline_numbers(ci)
-    lines = [HEADER.rstrip("\n"), r"\begin{table}[t]", r"\centering", r"\footnotesize",
-             r"\setlength{\tabcolsep}{3pt}", r"\begin{tabular}{@{}lcccc@{}}", r"\toprule",
-             r"& \multicolumn{2}{c}{Ranking AUROC} & \multicolumn{2}{c}{Routing DirAcc@1} \\",
-             r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}",
-             r"Model & Base & ABTT & Base & ABTT \\", r"\midrule"]
+    assert all(MODELS[m][2] == "none" for m in PANEL[:3]), "first three panel rows: pretrained-only"
+    assert all(MODELS[m][2] != "none" for m in PANEL[3:]), "last three panel rows: embedding-trained"
+    lex = _cell(ci, "B", LEX_ROW[0], "ref", "dir1")
+    lex_v = _num(lex["estimate"], "dir1")
+    ft = {}  # uncorrected identification accuracy of the fine-tuned encoders
     for m in PANEL:
-        lines += body(m, m)
-    lines.append(r"\addlinespace")
-    lines.append(
-        r"\emph{Spread} & " + f"{x['auroc_Base_spread']:.3f} & "
-        f"{x['auroc_ABTT_spread']:.3f} & {x['dir1_Base_spread']:.1f} & "
-        f"{x['dir1_ABTT_spread']:.1f} \\\\")
-    lines.append(r"\midrule")
-    lines.append(r"\multicolumn{5}{@{}l}{\emph{Fine-tuned; Base = fine-tuned, ABTT = fine-tuned "
-                 r"+ ABTT}} \\")
-    for row, label in FT_ROWS:
-        lines += body(label, row, intervals=False)
-    lines.append(r"\midrule")
-    ca = _cell(ci, "A", LEX_ROW[0], "ref", "auroc")
-    cb = _cell(ci, "B", LEX_ROW[0], "ref", "dir1")
-    lines.append(LEX_ROW[1] + r" & \multicolumn{2}{c}{" + _num(ca["estimate"], "auroc")
-                 + r"} & \multicolumn{2}{c}{" + _num(cb["estimate"], "dir1") + r"} \\")
-    lines.append(r" & \multicolumn{2}{c}{\scriptsize " + _int(ca["ci_lo"], ca["ci_hi"], "auroc")
-                 + r"} & \multicolumn{2}{c}{\scriptsize " + _int(cb["ci_lo"], cb["ci_hi"], "dir1")
-                 + r"} \\")
-    lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{Test ranking (AUROC) and routing (DirAcc@1, \%), uncorrected "
-              r"(Base) and after ABTT, each at its train-selected layer "
-              r"(Table~\ref{tab:selected_layers}). Fine-tuned: contrastively fine-tuned "
-              r"encoders, intervals in Table~\ref{tab:headline_ci}. Char.\ n-grams: character "
-              r"3--5-gram TF-IDF. Brackets: 95\% bootstrap intervals over the "
-              + f"{int(info['n_test_dirs'])}" + r" test directories. Spread: range over the six "
-              r"encoders. $\downarrow$: below the "
-              r"n-gram reference, paired interval excluding zero "
-              r"(Table~\ref{tab:headline_ci_diffs}); overlapping brackets do not imply a tie. "
-              r"ABTT cuts the routing spread from " + f"{x['dir1_Base_spread']:.1f}"
-              + r" to " + f"{x['dir1_ABTT_spread']:.1f}" + r" points; no frozen encoder "
-              r"beats the reference.}",
+        sub = ci[(ci["task"] == "B") & (ci["row"] == f"{m} (fine-tuned)")
+                 & (ci["setting"] == "Base") & (ci["metric"] == "dir1")]
+        if len(sub) > 1:
+            raise SystemExit(f"headline_ci.csv: {len(sub)} fine-tuned rows for {m}/B/Base/dir1")
+        if len(sub) == 1:
+            ft[m] = _num(sub.iloc[0]["estimate"], "dir1")
+    if len(ft) != 3:  # the caption's claim: three encoders that we fine-tune
+        raise SystemExit(f"expected three fine-tuned encoders in the panel, found {sorted(ft)}")
+    lines = [HEADER.rstrip("\n"), r"\begin{table}[t]", r"\centering", r"\small",
+             r"\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}", r"\toprule",
+             r"Model & Uncorrected & ABTT & Fine-tuned \\", r"\midrule"]
+    for i, m in enumerate(PANEL):
+        if i == 3:  # pretrained-only T5 encoders above, embedding-trained encoders below
+            lines.append(r"\midrule")
+        u = _num(_cell(ci, "B", m, "Base", "dir1")["estimate"], "dir1")
+        a = _num(_cell(ci, "B", m, "ABTT", "dir1")["estimate"], "dir1")
+        # The Section 7.2 claim: with ABTT all six encoders score above BM25, and so does
+        # every uncorrected encoder except mT5-base.
+        if not float(a) > float(lex_v):
+            raise SystemExit(f"{m} ABTT identification {a} is not above the BM25 baseline {lex_v}")
+        if m != "mT5-base" and not float(u) > float(lex_v):
+            raise SystemExit(f"{m} uncorrected identification {u} is not above the BM25 baseline {lex_v}")
+        g = _gain(diffs, m)  # not printed, but the text relies on every gain being above zero
+        if not float(_num(g["ci_lo"], "dir1")) > 0:  # every gain interval excludes zero
+            raise SystemExit(f"{m}: identification gain interval does not print above zero")
+        lines.append(f"{m} & {u} & {a} & {ft.get(m, '--')} " + r"\\")
+    lines += [r"\midrule",  # the BM25 baseline: its value under Uncorrected
+              f"{LEX_ROW[1]} & {lex_v} & -- & -- " + r"\\"]
+    lines += [r"\bottomrule", r"\end{tabular*}",
+              r"\caption{Identification accuracy (\%) of the six encoders when uncorrected, with ABTT, "
+              r"and fine-tuned without ABTT, each at its own train-selected layer. The last row is the "
+              r"BM25 baseline, and a dash marks a condition that we did not run. With ABTT, "
+              r"the six encoders differ by at most " + f"{x['dir1_ABTT_spread']:.1f}" + r" points.}",
               r"\label{tab:headline}", r"\end{table}"]
     return "\n".join(lines) + "\n"
 
@@ -621,14 +588,6 @@ def render_all(root: Path, tab_dir: Optional[Path] = None) -> Dict[str, str]:
     ci = pd.read_csv(root / CI_DIR / "headline_ci.csv")
     info = json.loads((root / CI_DIR / "run_info.json").read_text())
     diffs = pd.read_csv(root / CI_DIR / "headline_ci_diffs.csv")
-    x = headline_numbers(ci)
-    frozen = [m for m in PANEL]
-    for m in frozen:  # the caption's claim: no frozen cell above the reference
-        for task, metric, key in (("A", "auroc", "lex_auroc"), ("B", "dir1", "lex_dir1")):
-            for setting in ("Base", "ABTT"):
-                v = float(_num(_cell(ci, task, m, setting, metric)["estimate"], metric))
-                if v > x[key]:
-                    raise SystemExit(f"{m} {setting} {metric} {v} exceeds the n-gram reference")
     out = {
         "models_main.tex": render_models_main(summ),
         "all_models.tex": render_all_models(summ),

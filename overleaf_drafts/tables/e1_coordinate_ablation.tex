@@ -7,9 +7,9 @@
 \toprule
  & & & \multicolumn{4}{c}{Zeroed, ranked by mean $|x|$} & \multicolumn{4}{c}{Zeroed, ranked by variance} & & & & \\
 \cmidrule(lr){4-7}\cmidrule(lr){8-11}
-Model & L & Base & 1 & 3 & 5 & 10 & 1 & 3 & 5 & 10 & Std. & $D{=}0$ & ABTT$_{D=1}$ & ABTT$_{D=3}$ \\
+Model & L & Uncorr. & 1 & 3 & 5 & 10 & 1 & 3 & 5 & 10 & Std. & $D{=}0$ & ABTT$_{D=1}$ & ABTT$_{D=3}$ \\
 \midrule
-\multicolumn{15}{@{}l}{\emph{Test ranking AUROC}} \\
+\multicolumn{15}{@{}l}{\emph{Test verification AUROC}} \\
 LaTa & 6 & 0.496 & 0.498 & 0.514 & 0.512 & 0.574 & 0.498 & 0.514 & 0.516 & 0.574 & 0.822 & 0.482 & 0.671 & 0.973 \\
 PhilTa & 10 & 0.538 & 0.537 & 0.540 & 0.540 & 0.557 & 0.538 & 0.538 & 0.544 & 0.558 & 0.907 & 0.501 & 0.602 & 0.964 \\
 mT5-base & 5 & 0.654 & 0.655 & 0.660 & 0.694 & 0.716 & 0.655 & 0.660 & 0.694 & 0.716 & 0.806 & 0.670 & 0.835 & 0.914 \\
@@ -26,6 +26,6 @@ Qwen3-0.6B & 1 & 0.100 & 0.101 & 0.096 & 0.095 & 0.095 & 0.101 & 0.096 & 0.097 &
 KaLM-mini & 5 & 0.419 & 0.298 & 0.301 & 0.306 & 0.192 & 0.284 & 0.195 & 0.193 & 0.198 & 0.196 & 0.419 & 0.210 & 0.067 \\
 \bottomrule
 \end{tabular}
-\caption{Coordinate ablation at each model's lowest-AUROC baseline layer (L), fit on training embeddings. Std.: per-coordinate standardization; $D{=}0$: centering alone, which leaves top-PC share unchanged by definition. Figure~\ref{fig:e1_k_sweep} extends the zeroing to 400 coordinates. In the three T5-family rows, zeroing ten coordinates leaves AUROC at or below 0.716, while standardization reaches 0.806 to 0.907 and ABTT$_{D=3}$ 0.914 to 0.973.}
+\caption{Coordinate ablation at each model's lowest-AUROC uncorrected layer (L), fit on training embeddings. Std.: per-coordinate standardization; $D{=}0$: centering alone, which leaves top-PC share unchanged by definition. Figure~\ref{fig:e1_k_sweep} extends the zeroing to 400 coordinates. In the three T5-family rows, zeroing ten coordinates leaves AUROC at or below 0.716, while standardization reaches 0.806 to 0.907 and ABTT$_{D=3}$ 0.914 to 0.973.}
 \label{tab:e1_coordinate_ablation}
 \end{table*}

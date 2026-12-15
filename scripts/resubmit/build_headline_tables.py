@@ -427,11 +427,15 @@ def _finetune_layers(finetune: pd.DataFrame, label: str, layer_col: str) -> List
     return [str(int(base[layer_col])), "--", str(int(abtt[layer_col])), "--"]
 
 
+# Printed setting names of tab:selected_layers: the paper calls the uncorrected condition
+# "Uncorr.". The retired taskA/taskB headline tables keep METHODS' labels.
+SELECTED_LAYERS_LABELS = {"Base": "Uncorr."}
+
 # Column-group row of tab:selected_layers (a constant, so a caption-only re-render can
 # splice it into the committed table when the run CSVs are absent).
 SELECTED_LAYERS_BANNER = (
-    r"& \multicolumn{4}{c}{\textbf{Ranking layer}} "
-    r"& \multicolumn{4}{c}{\textbf{Routing layer}} \\"
+    r"& \multicolumn{4}{c}{\textbf{Verification layer}} "
+    r"& \multicolumn{4}{c}{\textbf{Identification layer}} \\"
 )
 
 
@@ -441,7 +445,8 @@ def selected_layers_caption() -> str:
     return (
         "Train-selected layer behind each encoder cell of Tables~\\ref{tab:headline}, "
         "\\ref{tab:headline_ci} and~\\ref{tab:finetune_ceiling}: the layer of highest "
-        "training AUROC (ranking) or training DirAcc@1 (routing). Layer 1 is the first "
+        "training AUROC (verification layer) or highest training identification accuracy "
+        "(identification layer). Layer 1 is the first "
         "transformer block. Fine-tuned rows have no SIF setting."
     )
 
@@ -468,9 +473,9 @@ def render_selected_layers_table(
         SELECTED_LAYERS_BANNER,
         r"\cmidrule(lr){2-5}\cmidrule(lr){6-9}",
         r"\textbf{Model} & "
-        + " & ".join(label for _, label in METHODS)
+        + " & ".join(SELECTED_LAYERS_LABELS.get(label, label) for _, label in METHODS)
         + " & "
-        + " & ".join(label for _, label in METHODS)
+        + " & ".join(SELECTED_LAYERS_LABELS.get(label, label) for _, label in METHODS)
         + r" \\",
         r"\midrule",
     ]

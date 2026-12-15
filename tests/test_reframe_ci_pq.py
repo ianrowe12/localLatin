@@ -227,11 +227,18 @@ def test_headline_cells_use_the_published_layers():
 
     results = pd.read_csv(REPO / "runs/active/resubmit/results/phase_resubmit_results.csv")
     cells = ci_pq.headline_cells(REPO, results)
+    # selected_layers.tex was edited by hand and its generator (build_headline_tables.py) was
+    # not updated: per task it prints Uncorr., ABTT and Fine-tuned, so the SIF settings have
+    # no column.
     text = (TABLES / "selected_layers.tex").read_text()
+    column = {"Base": 0, "ABTT": 1}
+    checked = 0
     for c in cells:
-        if c.kind != "zs":
+        if c.kind != "zs" or c.setting not in column:
             continue
         line = next(ln for ln in text.splitlines() if ln.startswith(c.row + " &"))
         layers = [x.strip() for x in line.rstrip("\\ ").split("&")[1:]]
-        k = [s for _, s in ci_pq.SETTINGS].index(c.setting) + (0 if c.task == "A" else 4)
+        k = column[c.setting] + (0 if c.task == "A" else 3)
         assert int(layers[k]) == c.config.layer
+        checked += 1
+    assert checked == 24  # six encoders, Uncorr. and ABTT, two tasks

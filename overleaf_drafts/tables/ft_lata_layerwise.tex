@@ -5,8 +5,8 @@
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}rcccccc@{}}
 \toprule
-& \multicolumn{2}{c}{AUROC} & \multicolumn{2}{c}{Top-PC share} & \multicolumn{2}{c}{Eff.\ rank} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+& \multicolumn{2}{c}{AUROC} & \multicolumn{2}{c}{Top-PC share} & \multicolumn{2}{c}{Effective rank} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
 Layer & Before & After & Before & After & Before & After \\
 \midrule
 1 & 0.934 & 0.936 & 0.050 & 0.050 & 134.33 & 134.44 \\
@@ -23,6 +23,6 @@ Layer & Before & After & Before & After & Before & After \\
 12 & 0.938 & 0.984 & 0.081 & 0.069 & 132.22 & 137.68 \\
 \bottomrule
 \end{tabular}
-\caption{LaTa before and after contrastive fine-tuning on training pairs, with no post-hoc correction. AUROC: test ranking AUROC. Top-PC share and effective rank are read on the training passages, which include those of the fine-tuning pairs. Fine-tuning lifts the last layer and leaves the middle layers collapsed.}
+\caption{Verification AUROC, top-PC share and effective rank at every layer of LaTa before and after contrastive fine-tuning, with no correction. Top-PC share and effective rank are computed on the training witnesses, which include those of the fine-tuning pairs.}
 \label{tab:ft_lata_layerwise}
 \end{table}

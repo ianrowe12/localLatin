@@ -724,7 +724,7 @@ def test_abtt_contrast_preserves_legacy_bytes_and_uses_its_own_draws_only_when_n
     assert best["method"].tolist() == ["abtt_optimal" if abtt_is_train_best else "sif_only"]
     info = json.loads((results / "comparison_info.json").read_text())
     latex = dr.differences(diffs, best, info)
-    row = next(line for line in latex.splitlines() if line.startswith("ABTT $-$ Base"))
+    row = next(line for line in latex.splitlines() if line.startswith("ABTT $-$ Uncorr."))
     if abtt_is_train_best:
         abtt_lines = [line.partition(b",")[2] for line in output.read_bytes().splitlines()
                       if line.startswith(b"abtt_minus_baseline,")]
@@ -732,10 +732,10 @@ def test_abtt_contrast_preserves_legacy_bytes_and_uses_its_own_draws_only_when_n
                       if line.startswith(b"best_minus_baseline,")]
         assert abtt_lines == best_lines
         train_best_row = next(line for line in latex.splitlines()
-                              if line.startswith("Train-best $-$ Base"))
+                              if line.startswith("Train-best $-$ Uncorr."))
         assert row.split(" & ")[1:] == train_best_row.split(" & ")[1:]
     else:
-        assert row.startswith(r"ABTT $-$ Base & mT5-base$^{\dagger}$ & ABTT & $+$25.0")
+        assert row.startswith(r"ABTT $-$ Uncorr. & mT5-base$^{\dagger}$ & ABTT & $+$25.0")
 
 
 def test_score_and_compare_count_unmapped_agreement_exclusions_by_source(parity_scoring):
@@ -954,11 +954,13 @@ def test_render_is_csv_driven_and_does_not_touch_legacy_outputs(parity_scoring, 
     dr.cmd_render(args)
     paper = args.out_dir / "paper"
     table = (paper / "dataset2_headline_main.tex").read_text()
-    # Dataset 1's layout: Base, ABTT, then the train-best method (SIF here, tag s).
-    assert r"\begin{table}[t]" in table and r"Model & Base & ABTT & Train-best \\" in table
-    assert r"Char.\ n-grams" in table and "training DirAcc@1" in table and "s: SIF" in table
+    # Dataset 1's layout: Uncorr., ABTT, then the train-best method (SIF here, tag s).
+    assert r"\begin{table}[t]" in table and r"Model & Uncorr. & ABTT & Train-best \\" in table
+    # No lexical baseline row, marker or caption clause.
+    assert "n-gram" not in table and "arrow" not in table
+    assert "training identification accuracy" in table and "s: SIF" in table
     row = next(line for line in table.splitlines() if line.startswith("mT5-base"))
-    assert row.startswith(r"mT5-base$^{\dagger}$") and "label source" in table
+    assert row.startswith(r"mT5-base$^{\dagger}$") and "supplied most of the annotators' candidate lists" in table
     # This fixture has no ABTT cache: the ABTT cell is a gap, the others are printed.
     assert row.split(" & ")[2] == "--"
     accuracy = pd.read_csv(args.out_dir / "results/accuracy_long.csv")
@@ -970,18 +972,10 @@ def test_render_is_csv_driven_and_does_not_touch_legacy_outputs(parity_scoring, 
     assert (paper / "fig_dataset2_depth.pdf").read_bytes().startswith(b"%PDF")
     assert (paper / "fig_dataset2_depth.png").read_bytes().startswith(b"\x89PNG")
 
-    # Dataset 1's sign convention: n-grams minus the model, interval negated and swapped.
-    diffs = pd.read_csv(args.out_dir / "results/paired_differences.csv")
-    raw = diffs[(diffs["contrast"] == "model_minus_reference") & (diffs["method"] == "sif_only")
-                & (diffs["label_set"] == "agreed") & (diffs["seen_group"] == "all")
-                & (diffs["metric"] == "acc@1")].iloc[0]
+    # The paired table has no contrast against the n-gram baseline.
     text = (paper / "dataset2_headline_ci_diffs.tex").read_text()
-    flipped = next(line for line in text.splitlines()
-                   if line.startswith(r"Char.\ n-grams $-$ train-best"))
-    want = dr.signed(-100 * raw["estimate"], 1)
-    assert f"{want} [{dr.plain(-100 * raw['ci_hi'], 1)}, {dr.plain(-100 * raw['ci_lo'], 1)}]" \
-        in flipped
-    assert r"Train-best $-$ Base" in text and r"Char.\ n-grams $-$ ABTT" in text
+    assert r"Train-best $-$ Uncorr." in text and r"ABTT $-$ Uncorr." in text
+    assert "n-gram" not in text and r"\midrule" + "\n" + r"\bottomrule" not in text
     for path, content in before.items():
         assert (args.out_dir / path).read_bytes() == content, path
 
@@ -1038,19 +1032,19 @@ def test_headline_caption_subtracts_outside_benchmark_exclusions_not_unusable_ve
     assert "the 11 witnesses with one agreed key" in table
 
 
-@pytest.mark.parametrize("estimate, lo, hi, marker", [
-    (-.03, -.05, -.01, r"\downarrow"),     # model below: n-grams minus model excludes zero
-    (-.02, -.04, -.0004, ""),             # touches zero at printed precision (0.0): no mark
-    (.03, .01, .05, r"\uparrow"),          # model above the reference
-    (.0, -.01, .01, ""),
+@pytest.mark.parametrize("estimate, lo, hi", [
+    (-.03, -.05, -.01),     # model below the n-gram reference
+    (.03, .01, .05),        # model above it
+    (.0, -.01, .01),
 ])
-def test_headline_marks_cells_against_the_reference_at_printed_precision(
-        estimate, lo, hi, marker):
+def test_headline_has_no_reference_row_or_markers(estimate, lo, hi):
+    """The paper's only lexical baseline is BM25 on the main dataset, so the replication-set
+    table prints no n-gram row, no n-gram markers and no caption clause on them."""
     import dataset2_render as dr
 
     table = dr.headline(*_headline_frames(estimate, lo, hi)[:3], {"n_boot": 2000}, "acc@1")
     row = next(line for line in table.splitlines() if line.startswith("LaTa"))
-    abtt = row.split(" & ")[2]
-    assert (marker in abtt) if marker else ("downarrow" not in abtt and "uparrow" not in abtt)
-    # LaBSE-style: train-best is ABTT itself, tagged a, and carries the same marker.
-    assert row.split(" & ")[3].startswith("90.0$^{\\mathrm{a}" + marker)
+    assert "downarrow" not in table and "uparrow" not in table and "n-gram" not in table
+    assert "Char." not in table
+    # LaBSE-style: train-best is ABTT itself, tagged a.
+    assert row.split(" & ")[3] == "90.0$^{\\mathrm{a}}$ \\\\"

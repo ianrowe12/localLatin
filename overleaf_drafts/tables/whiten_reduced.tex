@@ -1,25 +1,24 @@
 % generated table
 \begin{table*}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{lrrrrrrrrrrrrrrrr}
+\small
+\begin{tabular}{@{}lcccccccccccc@{}}
 \toprule
-& \multicolumn{6}{c}{\textbf{Ranking AUROC}} & \multicolumn{5}{c}{\textbf{Routing DirAcc@1}} & \multicolumn{5}{c}{\textbf{Routing assignment}} \\
-\cmidrule(lr){2-7}\cmidrule(lr){8-12}\cmidrule(lr){13-17}
-& & & \multicolumn{4}{c}{whitening, $r$} & & \multicolumn{4}{c}{whitening, $r$} & & \multicolumn{4}{c}{whitening, $r$} \\
-\cmidrule(lr){4-7}\cmidrule(lr){9-12}\cmidrule(lr){14-17}
-\textbf{Model} & Base & ABTT & 64 & 128 & 256 & full & ABTT & 64 & 128 & 256 & full & ABTT & 64 & 128 & 256 & full \\
+& \multicolumn{6}{c}{Verification AUROC} & \multicolumn{6}{c}{Identification accuracy (\%)} \\
+\cmidrule(lr){2-7}\cmidrule(l){8-13}
+& & & \multicolumn{4}{c}{Whitening, $r$} & & & \multicolumn{4}{c}{Whitening, $r$} \\
+\cmidrule(lr){4-7}\cmidrule(l){10-13}
+Model & Uncorr. & ABTT & 64 & 128 & 256 & Full & Uncorr. & ABTT & 64 & 128 & 256 & Full \\
 \midrule
-LaTa & 0.938 & 0.971 & 0.969 & 0.973 & 0.983 & 0.872 & 86.1 & 81.2 & 83.1 & 77.0 & 41.1 & 88.5 & 84.7 & 86.2 & 80.7 & 62.5 \\
-PhilTa & 0.939 & 0.983 & 0.974 & 0.977 & 0.979 & 0.854 & 88.3 & 83.0 & 86.4 & 83.7 & 41.0 & 91.1 & 86.5 & 88.8 & 86.8 & 62.5 \\
-mT5-base & 0.838 & 0.975 & 0.971 & 0.979 & 0.974 & 0.845 & 88.5 & 78.9 & 85.8 & 83.8 & 41.0 & 90.3 & 82.6 & 88.6 & 87.2 & 62.5 \\
+LaTa & 0.938 & 0.971 & 0.969 & 0.973 & 0.983 & 0.872 & 72.1 & 86.1 & 81.2 & 83.1 & 77.0 & 41.1 \\
+PhilTa & 0.939 & 0.983 & 0.974 & 0.977 & 0.979 & 0.854 & 69.3 & 88.3 & 83.0 & 86.4 & 83.7 & 41.0 \\
+mT5-base & 0.838 & 0.975 & 0.971 & 0.979 & 0.974 & 0.845 & 46.6 & 88.5 & 78.9 & 85.8 & 83.8 & 41.0 \\
 \midrule
-LaBSE & 0.956 & 0.987 & 0.979 & 0.984 & 0.976 & 0.866 & 88.5 & 86.1 & 84.0 & 73.5 & 40.3 & 90.8 & 88.8 & 86.7 & 78.0 & 62.5 \\
-Qwen3-0.6B & 0.966 & 0.973 & 0.973 & 0.978 & 0.983 & n/a & 89.4 & 84.8 & 85.0 & 75.9 & n/a & 91.5 & 87.2 & 88.0 & 79.3 & n/a \\
-KaLM-mini & 0.972 & 0.981 & 0.976 & 0.981 & 0.981 & n/a & 89.4 & 82.6 & 86.7 & 84.5 & n/a & 91.7 & 85.4 & 89.2 & 87.8 & n/a \\
+LaBSE & 0.956 & 0.987 & 0.979 & 0.984 & 0.976 & 0.866 & 81.5 & 88.5 & 86.1 & 84.0 & 73.5 & 40.3 \\
+Qwen3-0.6B & 0.966 & 0.973 & 0.973 & 0.978 & 0.983 & n/a & 80.3 & 89.4 & 84.8 & 85.0 & 75.9 & n/a \\
+KaLM-mini & 0.972 & 0.981 & 0.976 & 0.981 & 0.981 & n/a & 85.9 & 89.4 & 82.6 & 86.7 & 84.5 & n/a \\
 \bottomrule
 \end{tabular}
-\caption{PCA whitening to $r$ components against the baseline and ABTT, fit on training embeddings, at each setting's train-selected layer. Whitening keeps the top $r$ principal components, rescaled to unit variance; full keeps all, at most 847 (the number of training passages). Routing in percent. n/a: full whitening is undefined for Qwen3-0.6B (1,024 dimensions) and KaLM-mini (896), which have more dimensions than training passages. Whitening ranks on par with ABTT, but routes below it.}
+\caption{Verification AUROC and identification accuracy (\%) after PCA whitening to $r$ principal components, against uncorrected embeddings (Uncorr.) and ABTT, at train-selected layers. Full whitening keeps every component. It is undefined (n/a) for models with more dimensions than training witnesses.}
 \label{tab:whiten_reduced}
 \end{table*}

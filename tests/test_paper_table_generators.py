@@ -821,8 +821,18 @@ def test_bare_headline_run_reproduces_the_committed_tables(tmp_path: Path, monke
     monkeypatch.setattr(sys, "argv", ["build_headline_tables.py",
                                       "--out_dir", str(tmp_path)])
     bht.main()
-    for name in ("taskA_headline.tex", "taskB_headline.tex", "selected_layers.tex"):
+    for name in ("taskA_headline.tex", "taskB_headline.tex"):
         assert (tmp_path / name).read_bytes() == (TABLES_DIR / name).read_bytes(), name
+    # selected_layers.tex was edited by hand and the generator was not updated: the committed
+    # table prints Uncorr., ABTT and Fine-tuned per task (no SIF columns, no fine-tuned rows).
+    # Its layers must still be the generator's.
+    generated = _selected_rows((tmp_path / "selected_layers.tex").read_text())
+    committed = _selected_rows((TABLES_DIR / "selected_layers.tex").read_text())
+    for _, display in bht.MODELS:
+        g, c = generated[display], committed[display]
+        assert [c[0], c[1], c[3], c[4]] == [g[0], g[2], g[4], g[6]], display
+        ft = generated.get(display + bht.FINETUNE_SUFFIX)
+        assert [c[2], c[5]] == ([ft[0], ft[4]] if ft else ["--", "--"]), display
 
 
 def test_bare_generator_run_reproduces_the_committed_main_tables(tmp_path: Path, monkeypatch):

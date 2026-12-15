@@ -1012,7 +1012,7 @@ def test_table_renders_from_the_fixture_and_omits_absent_models(tmp_path):
     cap = next(ln for ln in tex.splitlines() if ln.startswith(r"\caption{"))
     assert cap.endswith("}") and "--" not in cap and chr(0x2014) not in cap
     # a compact column key; the full column semantics are in the Appendix E prose
-    for phrase in ("lowest-AUROC baseline layer", "No spec.: no special tokens",
+    for phrase in ("lowest-AUROC uncorrected layer", "No spec.: no special tokens",
                    "SIF+spec.: SIF keeping special tokens", "100 most frequent",
                    "Drop: no top $m$ token types, $m$ and ranking chosen on training AUROC",
                    "Token-mix EV: PC1 score variance",

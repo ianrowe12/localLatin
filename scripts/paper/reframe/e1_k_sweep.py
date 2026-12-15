@@ -60,6 +60,8 @@ FACTS_NAME = "facts_e1_k_sweep.md"
 FIG_NAME = "e1_k_sweep.pdf"
 PAPER_FIG = asw.FIG_DIR / "fig_e1_k_sweep.pdf"
 PAPER_XTICKS = (1, 3, 10, 30, 100, 400)
+COLLAPSE_AUROC = 0.70  # paper Sec. 4.1; the gray band of the AUROC panel ends here
+GRAY_BAND = "#f2f2f2"  # as paper_figures.GRAY_BAND
 
 K_SWEEP = (1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 400)
 N_SEEDS = 5
@@ -463,9 +465,11 @@ def paper_figure(sweep: pd.DataFrame, w: pd.DataFrame, path: Path) -> None:
             ax.plot(v["k"], v[col], color=colr, lw=1.1, linestyle=ls, zorder=3, **mstyle)
         handles.append(Line2D([0], [0], color=colr, lw=1.1, linestyle=ls, **mstyle,
                               label=f"{name} ({int(x['layer'])})"))
-    axes[0].set_ylabel("Test AUROC")
-    axes[1].set_ylabel("Top-PC share (train)")
-    axes[0].axhline(0.5, color="#888888", lw=0.6, zorder=1)
+    # Main-text figure style (paper_figures.py, Figures 1 to 3): plain "AUROC" label, no
+    # chance line, the gray band below the collapse cutoff in the AUROC panel.
+    axes[0].set_ylabel("AUROC")
+    axes[1].set_ylabel("Top-PC share")
+    axes[0].axhspan(0.45, COLLAPSE_AUROC, color=GRAY_BAND, lw=0, zorder=0)
     axes[0].set_ylim(0.45, 1.0)
     axes[1].set_ylim(0.0, 1.0)
     for ax in axes:

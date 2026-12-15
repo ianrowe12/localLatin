@@ -1746,7 +1746,7 @@ def caption(gates: Optional[pd.DataFrame] = None) -> str:
     ``sif_only`` cells (the comparison stays in the facts file, gate 2a)."""
     del gates
     return (
-        r"\caption{Token audit (test ranking AUROC) at each model's lowest-AUROC baseline "
+        r"\caption{Token audit (test verification AUROC) at each model's lowest-AUROC uncorrected "
         r"layer (L). No spec.: no special tokens; SIF+spec.: SIF keeping special tokens; No "
         r"freq.: no 100 most frequent tokens; Drop: no top $m$ token types, $m$ and ranking "
         r"chosen on training AUROC; Rand.: "

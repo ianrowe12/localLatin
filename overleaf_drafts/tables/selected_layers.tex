@@ -1,26 +1,23 @@
 % generated table
+% Edited by hand on 2026-12-14 (layout, labels, caption); no value changed. Regenerating this file overwrites these edits.
 \begin{table}[t]
 \centering
 \small
-\setlength{\tabcolsep}{5pt}
-\begin{tabular}{lrrrrrrrr}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-& \multicolumn{4}{c}{\textbf{Ranking layer}} & \multicolumn{4}{c}{\textbf{Routing layer}} \\
-\cmidrule(lr){2-5}\cmidrule(lr){6-9}
-\textbf{Model} & Base & SIF & ABTT & SIF+ABTT & Base & SIF & ABTT & SIF+ABTT \\
+& \multicolumn{3}{c}{Verification} & \multicolumn{3}{c}{Identification} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Model & Uncorr. & ABTT & Fine-tuned & Uncorr. & ABTT & Fine-tuned \\
 \midrule
-LaTa & 12 & 1 & 12 & 7 & 1 & 1 & 8 & 12 \\
-PhilTa & 1 & 1 & 9 & 8 & 1 & 1 & 1 & 1 \\
-mT5-base & 12 & 1 & 2 & 1 & 12 & 1 & 1 & 2 \\
-LaBSE & 12 & 12 & 11 & 10 & 11 & 12 & 11 & 11 \\
-Qwen3-0.6B & 26 & 22 & 2 & 2 & 28 & 27 & 5 & 5 \\
-KaLM-mini & 23 & 23 & 1 & 2 & 23 & 22 & 3 & 1 \\
+LaTa & 12 & 12 & 12 & 1 & 8 & 12 \\
+PhilTa & 1 & 9 & -- & 1 & 1 & -- \\
+mT5-base & 12 & 2 & -- & 12 & 1 & -- \\
 \midrule
-LaTa (fine-tuned) & 12 & -- & 12 & -- & 12 & -- & 12 & -- \\
-Qwen3-0.6B (fine-tuned) & 28 & -- & 27 & -- & 28 & -- & 27 & -- \\
-KaLM-mini (fine-tuned) & 24 & -- & 24 & -- & 24 & -- & 24 & -- \\
+LaBSE & 12 & 11 & -- & 11 & 11 & -- \\
+Qwen3-0.6B & 26 & 2 & 28 & 28 & 5 & 28 \\
+KaLM-mini & 23 & 1 & 24 & 23 & 3 & 24 \\
 \bottomrule
 \end{tabular}
-\caption{Train-selected layer behind each encoder cell of Tables~\ref{tab:headline}, \ref{tab:headline_ci} and~\ref{tab:finetune_ceiling}: the layer of highest training AUROC (ranking) or training DirAcc@1 (routing). Layer 1 is the first transformer block. Fine-tuned rows have no SIF setting.}
+\caption{Train-selected layer of each encoder and condition: the layer with the highest training verification AUROC or training identification accuracy. Layer 1 is the first Transformer block. A dash marks a condition not run.}
 \label{tab:selected_layers}
 \end{table}

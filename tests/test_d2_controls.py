@@ -237,10 +237,15 @@ def test_committed_facts_and_tables_rerender(tmp_path):
     rows = [ln for ln in tex.splitlines() if ln.split(" & ")[0].isdigit()]
     assert [int(ln.split(" & ")[0]) for ln in rows] == list(d2.LAYERS)
     assert all(len(ln.split(" & ")) == 11 for ln in rows)
-    assert "added checkpoint rather than a fifth control" in tex
-    assert "Base: mean-pooled hidden states without correction." in tex
-    assert ("Nine of these 60 layers stay below the panel's band (0.962 to 0.987): seven of "
-            "T5-v1.1-base, one of T5-base and one of T5-efficient-base.") in tex
+    assert "four control models and T5-efficient-base" in tex
+    assert "uncorrected embeddings (Uncorr.) and with ABTT" in tex
+    # The below-band count is stated in the paper's text (Section 5 and Appendix C), not in this
+    # caption, so it is checked on the projection the table is rendered from.
+    proj = pd.read_csv(out / "d2_projection.csv")
+    opt = proj[proj["method"] == "abtt_optimal"].set_index(["model", "layer"])
+    assert d2.below_band_sentence(opt, [*d2.CONTROLS, d2.NEW]) == (
+        "Nine of these 60 layers stay below the main models' band (0.962 to 0.987): seven of "
+        "T5-v1.1-base, one of T5-base and one of T5-efficient-base.")
     assert "tab:d2_t5_efficient" not in tex and "tab:p2x2_layerwise" not in tex
 
 
@@ -262,12 +267,12 @@ def test_below_band_sentence_branches():
     assert d2.below_band_sentence(inside, ["A", "B"]).startswith("After ABTT every layer lies")
     one = opt([("A", 1, 0.959), ("A", 2, 0.970), ("B", 1, 0.980)])
     assert d2.below_band_sentence(one, ["A", "B"]) == \
-        "One layer of A stays below the panel's band (0.962 to 0.987)."
+        "One layer of A stays below the main models' band (0.962 to 0.987)."
     two = opt([("A", 1, 0.959), ("B", 1, 0.950), ("B", 2, 0.940)])
     assert d2.below_band_sentence(two, ["A", "B"]) == \
-        "Three of these 3 layers stay below the panel's band (0.962 to 0.987): two of B and one of A."
+        "Three of these 3 layers stay below the main models' band (0.962 to 0.987): two of B and one of A."
     many = opt([("A", 1, 0.961), ("A", 2, 0.970), ("B", 1, 0.950), ("B", 2, 0.940)])
     assert d2.below_band_sentence(many, ["A", "B"]).startswith("Three of these 4 layers stay")
     two_one = opt([("A", 1, 0.950), ("A", 2, 0.940), ("B", 1, 0.980)])
     assert d2.below_band_sentence(two_one, ["A", "B"]) == \
-        "Two layers of A stay below the panel's band (0.962 to 0.987)."
+        "Two layers of A stay below the main models' band (0.962 to 0.987)."

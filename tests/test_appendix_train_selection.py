@@ -290,7 +290,7 @@ def _marked_rows(tex: str) -> dict[str, dict[str, int]]:
         cells = [c.strip() for c in line.split("&")]
         if cells[0] and "\\" not in cells[0]:
             current = cells[0]
-        m = re.fullmatch(r"(\d+)(\$\^\{(\\ast)?(\\dagger)?\}\$)?", cells[1])
+        m = re.fullmatch(r"(\d+)(\$\^\{(\\ast)?(\\ddagger)?\}\$)?", cells[1])
         if not m or not m.group(2):
             continue
         marks = out.setdefault(current, {})
@@ -326,24 +326,24 @@ def test_merged_per_layer_table_marks_both_train_selected_layers(tmp_path: Path)
         assert rank[name] != route[name]  # the rig keeps the two marks on different rows
         assert _test_best(i, j) not in marks[name].values()  # never a test argmax
 
-    # Bold: only ABTT cells, only in the marked task's block (4 ranking, 8 routing columns).
+    # Six columns per row: model, layer, then verification AUROC (fraction) and identification
+    # accuracy (percent), each uncorrected and with ABTT; no cell is bold.
     for line in tex.splitlines():
-        cells = [c.strip() for c in line.split("&")]
-        if len(cells) != 14 or not re.match(r"\d", cells[1]):
+        cells = [c.strip() for c in line.rstrip(" \\").split("&")]
+        if len(cells) < 3 or not re.match(r"\d", cells[1]):
             continue
-        is_rank, is_route = r"\ast" in cells[1], r"\dagger" in cells[1]
-        for k, cell in enumerate(cells[2:]):
-            abtt = k % 2 == 1
-            selected = is_rank if k < 4 else is_route
-            assert cell.startswith(r"\textbf{") == (abtt and selected), line
+        assert len(cells) == 6, line
+        assert all(re.fullmatch(r"0\.\d{3}|--", c) for c in cells[2:4]), line
+        assert all(re.fullmatch(r"\d{1,3}\.\d|--", c) for c in cells[4:6]), line
+        assert r"\textbf{" not in line, line
 
     audit = pd.read_csv(tmp_path / "audit.csv")
     assert audit["rank_selected"].sum() == len(MODELS)
     assert audit["route_selected"].sum() == len(MODELS)
-    # E1: the Existing/New columns are decision accuracies, not a DirAcc@1 split.
-    assert "Existing dec." in tex and "New dec." in tex
-    assert "existing-versus-new decision" in tex
-    assert r"Table~\ref{tab:selected_layers}" in tex
+    # The audit CSV keeps the existing-versus-new decision accuracies the table does not print.
+    assert {"existing_acc__abtt_optimal", "new_acc__abtt_optimal"} <= set(audit.columns)
+    assert "Verification AUROC" in tex and r"Identification accuracy (\%)" in tex
+    assert r"$^{\ast}$ and $^{\ddagger}$ mark the train-selected ABTT layers" in tex
 
 
 def test_sif_collapsed_summary_uses_the_collapsed_layers_only():
