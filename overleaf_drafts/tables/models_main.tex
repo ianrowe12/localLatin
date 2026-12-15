@@ -1,33 +1,28 @@
 % generated table
 % python scripts/paper/reframe/spine_tables.py
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.8pt}
-\begin{tabular}{@{}llrccr@{}}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llcccc@{}}
 \toprule
-Model & Type & L & AUROC$_{\min}$ ($\ell$) & PC1$_{\max}$ & Coll. \\
+Model & Architecture & Embedding-trained & Collapsed layers & Lowest AUROC & Highest top-PC share \\
 \midrule
-\multicolumn{6}{@{}l}{\emph{Raw T5 encoders, T5 v1.1 layout}} \\
-LaTa & T5 & 12 & 0.496 (6) & 0.952 & 10 \\
-PhilTa & T5 & 12 & 0.538 (10) & 0.858 & 9 \\
-mT5-base & T5 & 12 & 0.654 (5) & 1.000 & 7 \\
-T5-v1.1-base & T5 & 12 & 0.489 (2) & 0.975 & 10 \\
-\addlinespace
-\multicolumn{6}{@{}l}{\emph{Raw T5 encoders, original layout}} \\
-T5-base & T5 & 12 & 0.816 (11) & 0.545 & 0 \\
-T5-efficient-base & T5 & 12 & 0.736 (11) & 0.627 & 0 \\
-\addlinespace
-\multicolumn{6}{@{}l}{\emph{Raw encoder-only siblings}} \\
-LaBERTa & Enc. & 12 & 0.826 (1) & 0.254 & 0 \\
-PhilBERTa & Enc. & 12 & 0.883 (6) & 0.162 & 0 \\
-\addlinespace
-\multicolumn{6}{@{}l}{\emph{Embedding-trained}} \\
-LaBSE & Enc. & 12 & 0.806 (1) & 0.524 & 0 \\
-Qwen3-0.6B & Dec. & 28 & 0.858 (1) & 0.183 & 0 \\
-KaLM-mini & Dec. & 24 & 0.861 (5) & 0.419 & 0 \\
+LaTa & T5 v1.1 & No & 2--11 & 0.496 & 0.952 \\
+PhilTa & T5 v1.1 & No & 3--11 & 0.538 & 0.858 \\
+mT5-base & T5 v1.1 & No & 5--11 & 0.654 & 1.000 \\
+T5-v1.1-base & T5 v1.1 & No & 2--11 & 0.489 & 0.975 \\
+\midrule
+T5-base & Original T5 & No & none & 0.816 & 0.545 \\
+T5-efficient-base & Original T5 & No & none & 0.736 & 0.627 \\
+\midrule
+LaBERTa & Encoder-only & No & none & 0.826 & 0.254 \\
+PhilBERTa & Encoder-only & No & none & 0.883 & 0.162 \\
+\midrule
+LaBSE & Encoder-only & Yes & none & 0.806 & 0.524 \\
+Qwen3-0.6B & Decoder-only & Yes & none & 0.858 & 0.183 \\
+KaLM-mini & Decoder-only & Yes & none & 0.861 & 0.419 \\
 \bottomrule
-\end{tabular}
-\caption{The eleven main-text models, read as mean-pooled hidden states with no correction. Type: T5 encoder (T5), encoder-only (Enc.) or decoder (Dec.). L: blocks read. AUROC$_{\min}$: lowest test ranking AUROC over layers, at layer $\ell$. PC1$_{\max}$: peak top-PC share of training embeddings. Coll.: number of collapsed layers. Only the four raw T5 encoders with the T5 v1.1 layout collapse.}
+\end{tabular*}
+\caption{Collapsed layers, lowest test verification AUROC and highest top-PC share over layers for the eleven models, on uncorrected embeddings. A collapsed layer has an AUROC below 0.70. Only the four models with the T5 v1.1 architecture collapse.}
 \label{tab:models}
-\end{table}
+\end{table*}

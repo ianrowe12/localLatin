@@ -557,34 +557,31 @@ def attach_pc1(w: pd.DataFrame, geom_csv: Path) -> pd.DataFrame:
 
 def write_d_table(w: pd.DataFrame, path: Path) -> None:
     Ds = H1_D
-    cols = "l" + "r" + "r" * (1 + len(Ds))
-    head = (r"\textbf{Layers} & $n$ & raw & " + " & ".join(f"{D}" for D in Ds) + r" \\")
+    head = (r"Layers & $n$ & Uncorr. & " + " & ".join(f"{D}" for D in Ds) + r" \\")
     lines = [HEADER, r"\begin{table*}[t]", r"\centering", r"\small",
-             r"\setlength{\tabcolsep}{3.1pt}", rf"\begin{{tabular}}{{{cols}}}", r"\toprule",
-             rf"& & & \multicolumn{{{len(Ds)}}}{{c}}{{\textbf{{Removed components $D$}}}} \\",
-             rf"\cmidrule(lr){{4-{3 + len(Ds)}}}", head, r"\midrule",
-             rf"\multicolumn{{{3 + len(Ds)}}}{{l}}{{\emph{{Lowest-AUROC baseline layer of each model}}}} \\"]
+             r"\setlength{\tabcolsep}{3.6pt}", r"\begin{tabular}{@{}lrccccccccccccc@{}}",
+             r"\toprule",
+             rf"& & & \multicolumn{{{len(Ds)}}}{{c}}{{Removed components $D$}} \\",
+             rf"\cmidrule(l){{4-{3 + len(Ds)}}}", head, r"\midrule"]
     for m in ORDER:
         s = w[w.m == m]
         x = s.loc[s.auc_raw.idxmin()]
-        lines.append(f"{m} ({int(x.layer)}) & 1 & {f3(x.auc_raw)} & "
+        lines.append(f"{m}, layer {int(x.layer)} & 1 & {f3(x.auc_raw)} & "
                      + " & ".join(f3(x[f'auc_D{D}']) for D in Ds) + r" \\")
-    lines += [r"\midrule",
-              rf"\multicolumn{{{3 + len(Ds)}}}{{l}}{{\emph{{Median over model-layers}}}} \\"]
-    groups = [("Collapsed T5", w[w.collapsed])]
+    lines.append(r"\midrule")
+    groups = [("Collapsed layers", w[w.collapsed])]
     groups += [(f"\\quad {m}", w[w.collapsed & (w.m == m)]) for m in T5]
-    groups += [("Other T5", w[w.is_t5 & ~w.collapsed]),
-              ("Embedding-trained", w[~w.is_t5]),
-              ("All", w)]
+    groups += [("Healthy T5 layers", w[w.is_t5 & ~w.collapsed]),
+               ("Embedding-trained layers", w[~w.is_t5]),
+               ("All layers", w)]
     for name, s in groups:
         lines.append(f"{name} & {len(s)} & {f3(s.auc_raw.median())} & "
                      + " & ".join(f3(s[f'auc_D{D}'].median()) for D in Ds) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{Test ranking AUROC against the number $D$ of components ABTT removes, fit "
-              r"on training embeddings ($D=0$: centering alone). Top: each model at its "
-              r"lowest-AUROC baseline layer (in parentheses). Bottom: medians over each group's $n$ "
-              r"model-layers. Three components bring every collapsed layer to 0.91 or above; "
-              r"mT5-base keeps improving to ten.}",
+              r"\caption{Verification AUROC against the number $D$ of components that ABTT "
+              r"removes ($D=0$: mean subtraction only), at each model's lowest-AUROC layer and as "
+              r"medians over $n$ layers. Healthy T5 layers are the other ten layers of LaTa, "
+              r"PhilTa and mT5-base.}",
               r"\label{tab:d_ablation}", r"\end{table*}"]
     path.write_text("\n".join(lines) + "\n")
 
@@ -622,41 +619,39 @@ def e3_rows(e3: pd.DataFrame) -> Tuple[List[Dict], List[Dict]]:
 
 
 def write_e3_table(block1: List[Dict], block2: List[Dict], coll: pd.DataFrame, path: Path) -> None:
-    cols = [("auc_raw", "Raw"), ("auc_centered", "Cent."), ("auc_pc1", "PC1"),
-            ("auc_pc2_D", "PCs 2--$D$"), ("auc_removed", "PCs 1--$D$"),
-            ("auc_next_D", "Next $D$"), ("auc_rand_retained", r"Rand.\ $D$"),
-            ("auc_retained", "All")]
+    """Each model at its train-selected layer and D, then the median over the collapsed layers.
+    The fine-tuning contrast (block2) is not printed."""
+    Ds = {int(x["D"]) for x in block1}
+    if len(Ds) != 1:
+        raise SystemExit(f"the E3 table header names one D; the selected D are {sorted(Ds)}")
+    D = Ds.pop()
+    cols = ["auc_raw", "auc_centered", "removed_var_share_train", "auc_pc1", "auc_pc2_D",
+            "auc_removed", "auc_next_D", "auc_rand_retained", "auc_retained"]
+
+    def fmt(c: str, v: float) -> str:
+        return f"{v:.2f}" if c == "removed_var_share_train" else f3(v)
+
     lines = [HEADER, r"\begin{table*}[t]", r"\centering", r"\footnotesize",
-             r"\setlength{\tabcolsep}{4pt}", r"\begin{tabular}{lrrrrrrrrrrr}", r"\toprule",
-             r"& & & & \multicolumn{2}{c}{\textbf{Full vector}} & "
-             r"\multicolumn{3}{c}{\textbf{Removed subspace}} & "
-             r"\multicolumn{3}{c}{\textbf{Retained subspace}} \\",
-             r"\cmidrule(lr){5-6}\cmidrule(lr){7-9}\cmidrule(lr){10-12}",
-             r"\textbf{Model} & $\ell$ & $D$ & Var. & " + " & ".join(c[1] for c in cols) + r" \\",
+             r"\setlength{\tabcolsep}{4pt}", r"\begin{tabular}{@{}lrccccccccc@{}}", r"\toprule",
+             r"& & \multicolumn{2}{c}{Full embedding} & "
+             r"\multicolumn{4}{c}{Removed components} & "
+             r"\multicolumn{3}{c}{Retained components} \\",
+             r"\cmidrule(lr){3-4}\cmidrule(lr){5-8}\cmidrule(l){9-11}",
+             rf"Model & Layer & Uncorr. & Centered & Variance & PC 1 & PCs 2--{D} & PCs 1--{D} & "
+             rf"Next {D} & Random {D} & All \\",
              r"\midrule"]
-
-    def row(x, name=None):
-        return (f"{name or x['name']} & {int(x['layer'])} & {int(x['D'])} & "
-                f"{x['removed_var_share_train']:.2f} & "
-                + " & ".join(f3(x[c]) for c, _ in cols) + r" \\")
-
-    ncol = 4 + len(cols)
-    lines.append(rf"\multicolumn{{{ncol}}}{{l}}{{\emph{{Pretrained, train-selected layer and $D$}}}} \\")
-    lines += [row(x) for x in block1]
-    lines.append(f"Collapsed T5, median ({len(coll)}) & -- & -- & "
-                 f"{coll.removed_var_share_train.median():.2f} & "
-                 + " & ".join(f3(coll[c].median()) for c, _ in cols) + r" \\")
-    if block2:
-        lines += [r"\midrule",
-                  rf"\multicolumn{{{ncol}}}{{l}}{{\emph{{Fine-tuning contrast, same layer, $D=10$}}}} \\"]
-        lines += [row(x) for x in block2]
+    for x in block1:
+        lines.append(f"{x['name']} & {int(x['layer'])} & "
+                     + " & ".join(fmt(c, x[c]) for c in cols) + r" \\")
+    lines += [r"\midrule",
+              "Collapsed (median) &  & "
+              + " & ".join(fmt(c, coll[c].median()) for c in cols) + r" \\"]
     lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{Test ranking AUROC of cosine within parts of the pooled vector, with "
-              r"components fit on training embeddings. Var.: share of centered training variance "
-              r"removed; PC1: first component alone (cosine is a sign match); Next $D$: PCs "
-              r"$D{+}1$ to $2D$; Rand.\ $D$: random $D$-dimensional projections of the retained "
-              r"vectors (mean of five seeds). At collapsed layers the signal lies outside the "
-              r"removed directions.}",
+              r"\caption{Verification AUROC of cosine within parts of the embedding, at the "
+              r"layers selected for verification with ABTT and as a median over the "
+              + f"{len(coll)}" + r" collapsed layers. Centered: mean subtracted only. Variance: "
+              r"share of centered variance in the ten removed components. Random 10: mean of five "
+              r"draws.}",
               r"\label{tab:e3_subspace_split}", r"\end{table*}"]
     path.write_text("\n".join(lines) + "\n")
 
@@ -718,34 +713,28 @@ def write_whiten_table(rows: List[Dict], path: Path) -> None:
         if k == "full" and full_whitening_undefined(x):
             return "n/a"
         return f3(x[f"w{k}"]) if kind == "auroc" else pct(x[f"w{k}_{kind}"])
-    kh = " & ".join(ks)
-    lines = [HEADER, r"\begin{table*}[t]", r"\centering", r"\footnotesize",
-             r"\setlength{\tabcolsep}{3.2pt}", r"\begin{tabular}{lrrrrrrrrrrrrrrrr}", r"\toprule",
-             r"& \multicolumn{6}{c}{\textbf{Ranking AUROC}} & "
-             r"\multicolumn{5}{c}{\textbf{Routing DirAcc@1}} & "
-             r"\multicolumn{5}{c}{\textbf{Routing assignment}} \\",
-             r"\cmidrule(lr){2-7}\cmidrule(lr){8-12}\cmidrule(lr){13-17}",
-             r"& & & \multicolumn{4}{c}{whitening, $r$} & & \multicolumn{4}{c}{whitening, $r$} & "
-             r"& \multicolumn{4}{c}{whitening, $r$} \\",
-             r"\cmidrule(lr){4-7}\cmidrule(lr){9-12}\cmidrule(lr){14-17}",
-             r"\textbf{Model} & Base & ABTT & " + kh + " & ABTT & " + kh + " & ABTT & " + kh + r" \\",
+    kh = " & ".join("Full" if k == "full" else k for k in ks)
+    lines = [HEADER, r"\begin{table*}[t]", r"\centering", r"\small",
+             r"\begin{tabular}{@{}lcccccccccccc@{}}", r"\toprule",
+             r"& \multicolumn{6}{c}{Verification AUROC} & "
+             r"\multicolumn{6}{c}{Identification accuracy (\%)} \\",
+             r"\cmidrule(lr){2-7}\cmidrule(l){8-13}",
+             r"& & & \multicolumn{4}{c}{Whitening, $r$} & & & \multicolumn{4}{c}{Whitening, $r$} \\",
+             r"\cmidrule(lr){4-7}\cmidrule(l){10-13}",
+             r"Model & Uncorr. & ABTT & " + kh + " & Uncorr. & ABTT & " + kh + r" \\",
              r"\midrule"]
     for i, x in enumerate(rows):
         if i == 3:
             lines.append(r"\midrule")
         lines.append(f"{x['name']} & {f3(x['base'])} & {f3(x['abtt'])} & "
                      + " & ".join(cell(x, k, "auroc") for k in ks) + " & "
-                     + f"{pct(x['abtt_dir1'])} & " + " & ".join(cell(x, k, "dir1") for k in ks)
-                     + " & " + f"{pct(x['abtt_assign'])} & "
-                     + " & ".join(cell(x, k, "assign") for k in ks) + r" \\")
+                     + f"{pct(x['base_dir1'])} & {pct(x['abtt_dir1'])} & "
+                     + " & ".join(cell(x, k, "dir1") for k in ks) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{PCA whitening to $r$ components against the baseline and ABTT, fit on "
-              r"training embeddings, at each setting's train-selected layer. Whitening keeps the "
-              r"top $r$ principal components, rescaled to unit variance; full keeps all, at most 847 (the "
-              r"number of training passages). Routing in percent. n/a: full whitening is "
-              r"undefined for Qwen3-0.6B (1,024 dimensions) and KaLM-mini (896), which have "
-              r"more dimensions than training passages. "
-              r"Whitening ranks on par with ABTT, but routes below it.}",
+              r"\caption{Verification AUROC and identification accuracy (\%) after PCA whitening "
+              r"to $r$ principal components, against uncorrected embeddings (Uncorr.) and ABTT, at "
+              r"train-selected layers. Full whitening keeps every component. It is undefined (n/a) "
+              r"for models with more dimensions than training witnesses.}",
               r"\label{tab:whiten_reduced}", r"\end{table*}"]
     path.write_text("\n".join(lines) + "\n")
 

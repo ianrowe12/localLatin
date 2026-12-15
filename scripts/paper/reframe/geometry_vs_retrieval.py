@@ -223,8 +223,8 @@ def write_correlations(rows_auc, path):
             f"${v:+.2f}$".replace("+", "\\phantom{-}") for v in vals) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}",
               rf"\caption{{Pearson ($r$) and Spearman ($\rho$) correlation of per-layer "
-              rf"statistics with baseline test ranking AUROC, over the {n_all} panel layers "
-              rf"(All), the {n_col} collapsed layers (baseline AUROC below 0.70) and the "
+              rf"statistics with uncorrected test verification AUROC, over the {n_all} layers of the main models "
+              rf"(All), the {n_col} collapsed layers (uncorrected AUROC below 0.70) and the "
               rf"{n_hea} healthy ones. LOMO: range of $\rho$ over all layers with one model "
               r"left out. Mean pairwise cosine, top-PC share and effective rank are label-free; "
               r"top-PC share and effective rank use training passages, the rest test passages. "

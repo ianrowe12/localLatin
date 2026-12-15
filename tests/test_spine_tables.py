@@ -7,6 +7,7 @@ the CSVs. Tests that need ``runs/`` skip when it is absent.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -94,24 +95,97 @@ def test_headline_spread_and_reference():
     assert x["dir1_Base_spread"] == 39.3 and x["dir1_ABTT_spread"] == 3.3
     assert (x["dir1_Base_min"], x["dir1_Base_max"]) == (46.6, 85.9)
     assert (x["dir1_ABTT_min"], x["dir1_ABTT_max"]) == (86.1, 89.4)
-    assert (x["lex_auroc"], x["lex_dir1"]) == (0.987, 89.9)
+    assert x["lex_dir1"] == 56.3 and "lex_auroc" not in x  # BM25, identification only
 
 
 @needs_data
-def test_headline_below_reference_markers():
-    """Reader pass (10 October): T3 marks the ABTT cells below the n-gram reference whose paired
-    interval excludes zero, which Section 7 names (LaTa and Qwen3-0.6B ranking, LaTa routing).
-    mT5-base ranking prints [0.000, 0.027] and the text calls it touching zero: no marker."""
-    diffs = pd.read_csv(REPO / S.CI_DIR / "headline_ci_diffs.csv")
-    assert S.below_reference(diffs) == {("LaTa", "auroc"), ("Qwen3-0.6B", "auroc"),
-                                        ("LaTa", "dir1")}
+def test_headline_layout_and_reference_comparison():
+    """T3 holds identification accuracy only, uncorrected and ABTT, with no Gain column (the
+    paired gain intervals are still checked to sit above zero), a rule between the
+    pretrained-only and the embedding-trained encoders, and a Fine-tuned column with the
+    uncorrected accuracy of the three fine-tuned encoders; no arrows, no Spread row. The lexical
+    baseline, BM25, is a last row after a rule, its value under Uncorrected and dashes under ABTT
+    and Fine-tuned; it is the paper's only lexical baseline."""
+    assert not hasattr(S, "below_reference") and not hasattr(S, "BELOW")
     t3 = S.render_all(REPO)["headline_main.tex"]
-    assert t3.count(S.BELOW) == 3
-    assert "LaTa & 0.938 & 0.971" + S.BELOW + " & 72.1 & 86.1" + S.BELOW in t3
-    assert "Qwen3-0.6B & 0.966 & 0.973" + S.BELOW + " & 80.3 & 89.4 \\\\" in t3
-    assert "mT5-base & 0.838 & 0.975 & 46.6 & 88.5 \\\\" in t3
-    assert "overlapping brackets do not imply a tie" in t3
-    assert r"\ref{tab:headline_ci_diffs}" in t3
+    assert r"Model & Uncorrected & ABTT & Fine-tuned \\" in t3
+    assert r"\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}" in t3
+    assert r"\end{tabular*}" in t3 and r"\tabcolsep" not in t3
+    assert r"LaTa & 72.1 & 86.1 & 81.6 \\" in t3
+    assert r"mT5-base & 46.6 & 88.5 & -- \\" in t3
+    assert r"Qwen3-0.6B & 80.3 & 89.4 & 90.8 \\" in t3
+    assert r"KaLM-mini & 85.9 & 89.4 & 91.7 \\" in t3
+    assert "Gain" not in t3 and r"\phantom" not in t3
+    body = t3.split(r"\midrule", 1)[1].split(r"\bottomrule")[0]
+    rows = [row for row in body.split(r"\\") if "&" in row]
+    assert sum(row.count(" & -- ") for row in rows[:-1]) == 3  # PhilTa, mT5-base, LaBSE not fine-tuned
+    assert all(row.count("&") == 3 for row in rows)
+    assert rows[-1].strip().endswith("\n" + "BM25 & 56.3 & -- & --")
+    assert t3.count("56.3") == 1 and "89.9" not in t3 and "n-gram" not in t3
+    assert r"\multicolumn" not in t3 and r"\rlap" not in t3
+    assert r"\scriptsize" not in t3 and "[" not in body
+    assert t3.count(r"\midrule") == 3
+    assert r"\downarrow" not in t3
+    assert "Spread" not in t3
+    caption = t3[t3.index(r"\caption{"):]
+    assert "Test" not in caption and "test" not in caption
+    assert caption.startswith(r"\caption{Identification accuracy (\%) of the six encoders when "
+                              r"uncorrected, with ABTT, and fine-tuned without ABTT, each at its own "
+                              r"train-selected layer. The last row is the BM25 baseline, and "
+                              r"a dash marks a condition that we did not run. With ABTT, the six encoders "
+                              r"differ by at most 3.3 points.}")
+
+
+@needs_data
+def test_headline_keeps_the_gain_guard():
+    """T3 prints no Gain column, but rendering still stops if a paired gain interval does
+    not sit above zero."""
+    ci = pd.read_csv(REPO / S.CI_DIR / "headline_ci.csv")
+    info = json.loads((REPO / S.CI_DIR / "run_info.json").read_text())
+    diffs = pd.read_csv(REPO / S.CI_DIR / "headline_ci_diffs.csv")
+    bad = diffs.copy()
+    sel = ((bad["group"] == "abtt_minus_base") & (bad["label"] == "KaLM-mini")
+           & (bad["task"] == "B") & (bad["metric"] == "dir1"))
+    bad.loc[sel, "ci_lo"] = -1.0
+    with pytest.raises(SystemExit, match="above zero"):
+        S.render_headline(ci, info, diffs=bad)
+
+
+@needs_data
+@pytest.mark.parametrize("row, setting, value, ok", [
+    ("KaLM-mini", "ABTT", 0.50, False),     # an ABTT cell at or below BM25
+    ("LaTa", "Base", 0.50, False),          # an uncorrected cell other than mT5-base below BM25
+    ("mT5-base", "Base", 0.40, True),       # mT5-base uncorrected may sit below BM25
+    ("mT5-base", "ABTT", 0.50, False),      # but not with ABTT
+])
+def test_headline_keeps_the_baseline_guard(row, setting, value, ok):
+    """Section 7.2 says that with ABTT all six encoders score above BM25, and so does every
+    uncorrected encoder except mT5-base, so rendering stops if a cell breaks that."""
+    ci = pd.read_csv(REPO / S.CI_DIR / "headline_ci.csv")
+    info = json.loads((REPO / S.CI_DIR / "run_info.json").read_text())
+    diffs = pd.read_csv(REPO / S.CI_DIR / "headline_ci_diffs.csv")
+    bad = ci.copy()
+    sel = ((bad["task"] == "B") & (bad["row"] == row) & (bad["setting"] == setting)
+           & (bad["metric"] == "dir1"))
+    bad.loc[sel, "estimate"] = value
+    if ok:
+        S.render_headline(bad, info, diffs)
+    else:
+        with pytest.raises(SystemExit, match="BM25"):
+            S.render_headline(bad, info, diffs)
+
+
+@needs_data
+def test_headline_needs_three_fine_tuned_encoders():
+    """The caption says three fine-tuned encoders: rendering stops if headline_ci.csv has
+    another number of fine-tuned uncorrected identification rows for the panel."""
+    ci = pd.read_csv(REPO / S.CI_DIR / "headline_ci.csv")
+    info = json.loads((REPO / S.CI_DIR / "run_info.json").read_text())
+    diffs = pd.read_csv(REPO / S.CI_DIR / "headline_ci_diffs.csv")
+    S.render_headline(ci, info, diffs)
+    dropped = ci[~((ci["row"] == "LaTa (fine-tuned)") & (ci["setting"] == "Base"))]
+    with pytest.raises(SystemExit, match="three fine-tuned"):
+        S.render_headline(dropped, info, diffs)
 
 
 @needs_data
@@ -139,7 +213,7 @@ def test_high_share_column_uses_the_collapse_floor():
     assert summ.loc["Sentence-T5", "high_pc1_layers"] == "2--9"
     assert summ.loc["Sentence-T5", "n_collapsed"] == 0
     tex = (TABLES / "all_models.tex").read_text()
-    assert r"PC1$\ge$0.76" in tex and "0.6 " not in tex and "0.6." not in tex
+    assert r"top-PC share\\$\ge$ 0.76" in tex and "0.6 " not in tex and "0.6." not in tex
     for name in ("models_main.tex", "all_models.tex", "predictions.tex", "headline_main.tex"):
         text = (TABLES / name).read_text()
         assert "centred" not in text and "Centre" not in text, name
@@ -147,9 +221,9 @@ def test_high_share_column_uses_the_collapse_floor():
 
 @needs_data
 def test_main_text_layout_of_t2_and_t3():
-    """Layout review (2 October): T2 is a one-column table that keeps all its numbers; T3
-    prints intervals for the six panel encoders and the n-gram reference only (the fine-tuned
-    intervals are in tab:headline_ci)."""
+    """T2 is a one-column table that keeps all its numbers. T3 is a one-column table of
+    identification accuracy at full column width that prints no gain interval; its last row is
+    the BM25 baseline."""
     out = S.render_all(REPO)
     t2 = out["predictions.tex"]
     assert r"\begin{table}[t]" in t2 and "table*" not in t2 and r"\textwidth" not in t2
@@ -159,6 +233,6 @@ def test_main_text_layout_of_t2_and_t3():
         assert num in t2, num
     assert t2.count(r"\textbf{failed}") == 4
     t3 = out["headline_main.tex"]
-    assert t3.count(r"& {\scriptsize [") == 6 * 4  # six panel rows, four cells each
-    assert t3.count(r"\scriptsize [") == 6 * 4 + 2  # plus the n-gram row
-    assert "Task" not in t3 and "$n$-gram" not in t3
+    assert r"\begin{table}[t]" in t3 and "table*" not in t3
+    assert r"\scriptsize" not in t3 and "BM25 & 56.3" in t3
+    assert "Task" not in t3 and "$n$-gram" not in t3 and "Verification" not in t3

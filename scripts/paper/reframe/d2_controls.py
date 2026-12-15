@@ -517,7 +517,7 @@ def below_band_sentence(opt: pd.DataFrame, models: Sequence[str]) -> str:
     after ABTT (counts at the paper's three decimals). When more than one model does, the
     sentence leads with the total over all layers of ``models`` (Limitations' "nine of 60")."""
     lo = BAND[0]
-    band = f"the panel's band ({BAND[0]:.3f} to {BAND[1]:.3f})"
+    band = f"the main models' band ({BAND[0]:.3f} to {BAND[1]:.3f})"
     parts = []
     for m in sorted(models, key=lambda m: -sum(round(float(x), 3) < lo
                                                for x in opt.loc[m, "aucroc"])):
@@ -576,28 +576,28 @@ def write_t5_efficient_table(layers_df: pd.DataFrame, proj: pd.DataFrame, path: 
 
 def write_abtt_table(proj: pd.DataFrame, path: Path) -> None:
     """The four controls, then T5-efficient-base (an added checkpoint, not a fifth control),
-    as Base/ABTT column pairs. Eleven columns do not fit one ACL column: full width."""
+    as Uncorr./ABTT column pairs. Eleven columns do not fit one ACL column: full width. The
+    count of layers below the main models' band (below_band_sentence) is stated in the paper's
+    text, not in this caption."""
     models = [*CONTROLS, NEW]
     base = proj[proj["method"] == "baseline"].set_index(["model", "layer"])
     opt = proj[proj["method"] == "abtt_optimal"].set_index(["model", "layer"])
     head = " & ".join(r"\multicolumn{2}{c}{" + m + "}" for m in models)
-    rules = "".join(rf"\cmidrule(lr){{{2 + 2 * i}-{3 + 2 * i}}}" for i in range(len(models)))
-    controls = ", ".join(CONTROLS[:-1]) + " and " + CONTROLS[-1]
+    rules = "".join(rf"\cmidrule(lr){{{2 + 2 * i}-{3 + 2 * i}}}" for i in range(len(models) - 1))
+    rules += rf"\cmidrule(l){{{2 * len(models)}-{2 * len(models) + 1}}}"
     lines = [HEADER, "% python scripts/paper/reframe/d2_controls.py --stage render",
-             r"\begin{table*}[t]", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{4pt}",
+             r"\begin{table*}[t]", r"\centering", r"\small",
              r"\begin{tabular}{@{}r" + "cc" * len(models) + r"@{}}", r"\toprule",
              "& " + head + r" \\", rules,
-             "Layer & " + " & ".join(["Base & ABTT"] * len(models)) + r" \\", r"\midrule"]
+             "Layer & " + " & ".join(["Uncorr. & ABTT"] * len(models)) + r" \\", r"\midrule"]
     for layer in LAYERS:
         cells = [f"{base.loc[(m, layer), 'aucroc']:.3f} & {opt.loc[(m, layer), 'aucroc']:.3f}"
                  for m in models]
         lines.append(f"{layer} & " + " & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{Test ranking AUROC of the four controls (" + controls + r") and of "
-              + NEW + r", an added checkpoint rather than a fifth control. Base: mean-pooled "
-              r"hidden states without correction. ABTT: fit on training passages, with $D$ "
-              r"chosen per layer on training DirAcc@1 as for the panel. "
-              + below_band_sentence(opt, models) + r"}",
+              r"\caption{Verification AUROC at every layer of the four control models and "
+              + NEW + r", on uncorrected embeddings (Uncorr.) and with ABTT. ABTT is fit as for "
+              r"the six main models.}",
               r"\label{tab:d2_controls_abtt}", r"\end{table*}"]
     path.write_text("\n".join(lines) + "\n")
 

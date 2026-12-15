@@ -2,38 +2,22 @@
 % python scripts/paper/reframe/spine_tables.py
 \begin{table}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lcccc@{}}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}
 \toprule
-& \multicolumn{2}{c}{Ranking AUROC} & \multicolumn{2}{c}{Routing DirAcc@1} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Model & Base & ABTT & Base & ABTT \\
+Model & Uncorrected & ABTT & Fine-tuned \\
 \midrule
-LaTa & 0.938 & 0.971$^{\downarrow}$ & 72.1 & 86.1$^{\downarrow}$ \\
- & {\scriptsize [.910,.963]} & {\scriptsize [.948,.991]} & {\scriptsize [68.4,75.8]} & {\scriptsize [83.2,88.9]} \\
-PhilTa & 0.939 & 0.983 & 69.3 & 88.3 \\
- & {\scriptsize [.918,.958]} & {\scriptsize [.969,.993]} & {\scriptsize [65.2,73.5]} & {\scriptsize [85.6,90.9]} \\
-mT5-base & 0.838 & 0.975 & 46.6 & 88.5 \\
- & {\scriptsize [.810,.866]} & {\scriptsize [.954,.992]} & {\scriptsize [42.5,51.0]} & {\scriptsize [85.7,91.2]} \\
-LaBSE & 0.956 & 0.987 & 81.5 & 88.5 \\
- & {\scriptsize [.932,.977]} & {\scriptsize [.977,.995]} & {\scriptsize [78.1,84.7]} & {\scriptsize [85.8,90.9]} \\
-Qwen3-0.6B & 0.966 & 0.973$^{\downarrow}$ & 80.3 & 89.4 \\
- & {\scriptsize [.950,.981]} & {\scriptsize [.948,.990]} & {\scriptsize [76.9,83.6]} & {\scriptsize [86.7,92.0]} \\
-KaLM-mini & 0.972 & 0.981 & 85.9 & 89.4 \\
- & {\scriptsize [.955,.986]} & {\scriptsize [.963,.993]} & {\scriptsize [82.9,88.7]} & {\scriptsize [86.7,91.9]} \\
-\addlinespace
-\emph{Spread} & 0.134 & 0.016 & 39.3 & 3.3 \\
+LaTa & 72.1 & 86.1 & 81.6 \\
+PhilTa & 69.3 & 88.3 & -- \\
+mT5-base & 46.6 & 88.5 & -- \\
 \midrule
-\multicolumn{5}{@{}l}{\emph{Fine-tuned; Base = fine-tuned, ABTT = fine-tuned + ABTT}} \\
-LaTa & 0.984 & 0.970 & 81.6 & 85.2 \\
-Qwen3-0.6B & 0.996 & 0.994 & 90.8 & 91.4 \\
-KaLM-mini & 0.997 & 0.994 & 91.7 & 92.5 \\
+LaBSE & 81.5 & 88.5 & -- \\
+Qwen3-0.6B & 80.3 & 89.4 & 90.8 \\
+KaLM-mini & 85.9 & 89.4 & 91.7 \\
 \midrule
-Char.\ n-grams & \multicolumn{2}{c}{0.987} & \multicolumn{2}{c}{89.9} \\
- & \multicolumn{2}{c}{\scriptsize [.976,.996]} & \multicolumn{2}{c}{\scriptsize [87.3,92.3]} \\
+BM25 & 56.3 & -- & -- \\
 \bottomrule
-\end{tabular}
-\caption{Test ranking (AUROC) and routing (DirAcc@1, \%), uncorrected (Base) and after ABTT, each at its train-selected layer (Table~\ref{tab:selected_layers}). Fine-tuned: contrastively fine-tuned encoders, intervals in Table~\ref{tab:headline_ci}. Char.\ n-grams: character 3--5-gram TF-IDF. Brackets: 95\% bootstrap intervals over the 514 test directories. Spread: range over the six encoders. $\downarrow$: below the n-gram reference, paired interval excluding zero (Table~\ref{tab:headline_ci_diffs}); overlapping brackets do not imply a tie. ABTT cuts the routing spread from 39.3 to 3.3 points; no frozen encoder beats the reference.}
+\end{tabular*}
+\caption{Identification accuracy (\%) of the six encoders when uncorrected, with ABTT, and fine-tuned without ABTT, each at its own train-selected layer. The last row is the BM25 baseline, and a dash marks a condition that we did not run. With ABTT, the six encoders differ by at most 3.3 points.}
 \label{tab:headline}
 \end{table}

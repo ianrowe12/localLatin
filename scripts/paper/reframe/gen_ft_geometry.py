@@ -280,19 +280,18 @@ def write_ft_table(ft: pd.DataFrame, path: Path) -> None:
     lines = [HEADER, r"\begin{table}[t]", r"\centering", r"\footnotesize",
              r"\setlength{\tabcolsep}{4pt}", r"\begin{tabular}{@{}rcccccc@{}}", r"\toprule",
              r"& \multicolumn{2}{c}{AUROC} & \multicolumn{2}{c}{Top-PC share} & "
-             r"\multicolumn{2}{c}{Eff.\ rank} \\",
-             r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}",
+             r"\multicolumn{2}{c}{Effective rank} \\",
+             r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}",
              r"Layer & Before & After & Before & After & Before & After \\", r"\midrule"]
     for layer in p.index:
         a, b = p.loc[layer], f.loc[layer]
         lines.append(f"{layer} & {a.auroc:.3f} & {b.auroc:.3f} & {a.pc1:.3f} & {b.pc1:.3f} & "
                      f"{a.erank:.2f} & {b.erank:.2f} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}",
-              r"\caption{LaTa before and after contrastive fine-tuning on training pairs, "
-              r"with no post-hoc correction. AUROC: test ranking AUROC. Top-PC share "
-              r"and effective rank are read on the training passages, which include those of the "
-              r"fine-tuning pairs. Fine-tuning lifts the last layer and leaves the middle layers "
-              r"collapsed.}",
+              r"\caption{Verification AUROC, top-PC share and effective rank at every layer of "
+              r"LaTa before and after contrastive fine-tuning, with no correction. Top-PC share "
+              r"and effective rank are computed on the training witnesses, which include those of "
+              r"the fine-tuning pairs.}",
               r"\label{tab:ft_lata_layerwise}", r"\end{table}"]
     path.write_text("\n".join(lines) + "\n")
 

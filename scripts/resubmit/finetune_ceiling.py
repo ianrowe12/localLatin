@@ -1091,11 +1091,11 @@ def takeaway_sentence(sections: Sequence["CeilingSection"]) -> str:
             verdicts.append(None)
     fine_tuned = "every fine-tuned encoder" if len(sections) > 1 else "the fine-tuned encoder"
     if all(raises):
-        parts.append("Fine-tuning raises ranking AUROC")
+        parts.append("Fine-tuning raises verification AUROC")
         if all(lowers):
             parts[-1] += " and ABTT lowers it in point estimate"
     elif all(lowers):
-        parts.append(f"ABTT lowers the ranking AUROC of {fine_tuned}")
+        parts.append(f"ABTT lowers the verification AUROC of {fine_tuned}")
     if all(v is not None for v in verdicts):
         verbs = {"level with": "ties", "above": "exceeds", "below": "falls below"}
         groups: Dict[str, List[str]] = {}
@@ -1107,7 +1107,7 @@ def takeaway_sentence(sections: Sequence["CeilingSection"]) -> str:
             target = "zero-shot ABTT" if i == 0 else "it"
             clauses.append(f"{verbs[word]} {target} for {who}")
         parts.append(
-            "on reseeded routing, fine-tuned ABTT " + " and ".join(clauses)
+            "on reseeded identification, fine-tuned ABTT " + " and ".join(clauses)
         )
     if not parts:
         return ""
@@ -1194,14 +1194,14 @@ def write_tex(sections: Sequence[CeilingSection], path: Path,
         r"\setlength{\tabcolsep}{4pt}",
         r"\begin{tabular}{lccccc}" if with_mseed else r"\begin{tabular}{lcccc}",
         r"\toprule",
-        (r"& \multicolumn{2}{c}{\textbf{Ranking}} & \multicolumn{3}{c}{\textbf{Routing}} \\"
+        (r"& \multicolumn{2}{c}{\textbf{Verification}} & \multicolumn{3}{c}{\textbf{Identification}} \\"
          if with_mseed else
-         r"& \multicolumn{2}{c}{\textbf{Ranking}} & \multicolumn{2}{c}{\textbf{Routing}} \\"),
+         r"& \multicolumn{2}{c}{\textbf{Verification}} & \multicolumn{2}{c}{\textbf{Identification}} \\"),
         (r"\cmidrule(lr){2-3}\cmidrule(lr){4-6}" if with_mseed
          else r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}"),
-        r"\textbf{System} & AUROC & \makecell{Cosine\\gap} & \makecell{Assign.\\acc.} "
-        r"& DirAcc@1"
-        + (r" & \makecell{DirAcc@1\\5 reseedings}" if with_mseed else "") + r" \\",
+        r"\textbf{System} & AUROC & \makecell{Cosine\\gap} & \makecell{Det.\\acc.} "
+        r"& \makecell{Ident.\\acc.}"
+        + (r" & \makecell{Ident.\ acc.\\5 reseedings}" if with_mseed else "") + r" \\",
         r"\midrule",
     ]
     for i, sec in enumerate(sections):
@@ -1218,7 +1218,7 @@ def write_tex(sections: Sequence[CeilingSection], path: Path,
     caption = (
         r"\caption{Fine-tuning ceiling for " + subject
         + r" on " + _pairs_clause(sections)
-        + r"; layers as in Table~\ref{tab:selected_layers}. Test scores; routing in percent"
+        + r"; layers as in Table~\ref{tab:selected_layers}. Test scores; identification in percent"
     )
     if with_mseed:
         seeds = {

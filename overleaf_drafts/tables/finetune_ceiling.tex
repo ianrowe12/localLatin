@@ -5,9 +5,9 @@
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lccccc}
 \toprule
-& \multicolumn{2}{c}{\textbf{Ranking}} & \multicolumn{3}{c}{\textbf{Routing}} \\
+& \multicolumn{2}{c}{\textbf{Verification}} & \multicolumn{3}{c}{\textbf{Identification}} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-6}
-\textbf{System} & AUROC & \makecell{Cosine\\gap} & \makecell{Assign.\\acc.} & DirAcc@1 & \makecell{DirAcc@1\\5 reseedings} \\
+\textbf{System} & AUROC & \makecell{Cosine\\gap} & \makecell{Det.\\acc.} & \makecell{Ident.\\acc.} & \makecell{Ident.\ acc.\\5 reseedings} \\
 \midrule
 LaTa (zero-shot) & 0.938 & 0.237 & 73.8 & 72.1 & 73.1 $\pm$ 1.0 \\
 LaTa (zero-shot) + ABTT & 0.971 & 0.525 & 88.5 & 86.1 & 87.7 $\pm$ 0.4 \\
@@ -25,6 +25,6 @@ KaLM-mini (fine-tuned) & 0.997 & 0.636 & 92.4 & 91.7 & 92.6 $\pm$ 0.8 \\
 KaLM-mini (fine-tuned) + ABTT & 0.994 & 0.651 & 93.4 & 92.5 & 93.0 $\pm$ 0.5 \\
 \bottomrule
 \end{tabular}
-\caption{Fine-tuning ceiling for LaTa, Qwen3-0.6B and KaLM-mini on 499 training pairs; layers as in Table~\ref{tab:selected_layers}. Test scores; routing in percent; last column: mean $\pm$ s.d.\ over five reseedings. Fine-tuning raises ranking AUROC and ABTT lowers it in point estimate; on reseeded routing, fine-tuned ABTT ties zero-shot ABTT for LaTa and exceeds it for Qwen3-0.6B and KaLM-mini.}
+\caption{Fine-tuning ceiling for LaTa, Qwen3-0.6B and KaLM-mini on 499 training pairs; layers as in Table~\ref{tab:selected_layers}. Test scores; identification in percent; last column: mean $\pm$ s.d.\ over five reseedings. Fine-tuning raises verification AUROC and ABTT lowers it in point estimate; on reseeded identification, fine-tuned ABTT ties zero-shot ABTT for LaTa and exceeds it for Qwen3-0.6B and KaLM-mini.}
 \label{tab:finetune_ceiling}
 \end{table}
